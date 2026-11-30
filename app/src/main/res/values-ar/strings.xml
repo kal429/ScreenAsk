@@ -2,59 +2,55 @@
 <resources>
     <string name="app_name">اسأل الشاشة</string>
     <string name="author">تطوير: MHD Eyad Darkachli</string>
-    <string name="general">عام</string>
 
     <string name="how_title">طريقة الاستخدام</string>
-    <string name="how_desc">في أي شاشة، اضغط مطولًا على زر الرئيسية أو على شريط التنقل. ارسم دائرة حول جزء من الشاشة إن أردت إرساله وحده، ثم اضغط على إحدى الوجهات. وإن لم ترسم دائرة، تُرسَل الشاشة كاملة.</string>
+    <string name="how_desc">في أي شاشة، اضغط على الزر العائم للتطبيق. ارسم دائرة حول جزء من الشاشة إن أردت إرساله وحده، ثم اضغط على Claude أو Gemini أو ChatGPT. وإن لم ترسم دائرة، تُرسَل الشاشة كاملة.\n\nأول إرسال إلى أي تطبيق يبدأ محادثة جديدة، وما بعده يُرسَل إلى المحادثة نفسها مدة ٢٤ ساعة، ثم تبدأ محادثة جديدة.</string>
 
     <string name="setup_title">الإعداد</string>
-    <string name="step_assistant">١. اجعل هذا التطبيق تطبيقَ المساعد الرقمي</string>
-    <string name="step_assistant_desc">الإعدادات ‹ التطبيقات ‹ اختيار التطبيقات الافتراضية ‹ تطبيق المساعد الرقمي ‹ تطبيق مساعدة الجهاز ‹ اسأل الشاشة</string>
-    <string name="btn_open_assistant">فتح التطبيقات الافتراضية</string>
-    <string name="step_screenshot">٢. في الصفحة نفسها، فعّل خيار «استخدام لقطة الشاشة».</string>
-    <string name="step_cts">٣. أوقف ميزة Circle to Search حتى يصل الضغط المطوّل إلى هذا التطبيق (الإعدادات ‹ الشاشة ‹ شريط التنقل).</string>
-    <string name="step_a11y">٤. اختياري: فعّل خدمة «الإرسال التلقائي» من إمكانية الوصول ‹ التطبيقات المثبتة.</string>
-    <string name="step_a11y_desc">إذا كان المفتاح معطّلًا: افتح معلومات التطبيق، واضغط على ⋮ في الأعلى، واختر «السماح بالإعدادات المقيدة»، ثم أعد المحاولة.</string>
+    <string name="step_a11y">١. فعّل التطبيق من إعدادات إمكانية الوصول</string>
+    <string name="step_a11y_desc">الإعدادات ‹ إمكانية الوصول ‹ التطبيقات المثبتة ‹ اسأل الشاشة ‹ تشغيل. يضيف ذلك الزر العائم ويتيح الإرسال التلقائي. إذا كان المفتاح معطّلًا: افتح معلومات التطبيق، واضغط على ⋮ في الأعلى، واختر «السماح بالإعدادات المقيدة»، ثم أعد المحاولة.</string>
+    <string name="step_shortcut">تلميح: من صفحة التطبيق نفسها في إمكانية الوصول يمكنك اختيار طريقة فتحه: الزر العائم، أو اختصار مثل الضغط على الزر الجانبي وزر رفع الصوت معًا.</string>
     <string name="btn_open_a11y">فتح إمكانية الوصول</string>
     <string name="btn_app_info">معلومات التطبيق</string>
+
+    <string name="step_assistant">٢. اختياري: الضغط المطوّل على زر الرئيسية</string>
+    <string name="step_assistant_desc">الإعدادات ‹ التطبيقات ‹ اختيار التطبيقات الافتراضية ‹ تطبيق المساعد الرقمي ‹ اسأل الشاشة، ثم فعّل «استخدام لقطة الشاشة». في بعض أجهزة سامسونج يفتح الضغط المطوّل ميزة Circle to Search فقط مهما اخترت هنا، وفي هذه الحالة استخدم الزر العائم.</string>
+    <string name="btn_open_assistant">فتح التطبيقات الافتراضية</string>
     <string name="status_ok">✓ تمّ</string>
     <string name="status_no">✗ لم يتمّ بعد</string>
 
     <string name="auto_send">الإرسال التلقائي (لصق الصورة والضغط على «إرسال» نيابةً عنّي)</string>
-    <string name="auto_send_hint">يتطلب الخطوة الرابعة. عند إيقافه تُفتح المحادثة والصورة منسوخة، فاضغط مطولًا على خانة الرسالة واختر «لصق».</string>
+    <string name="auto_send_hint">عند إيقافه تُفتح المحادثة الجديدة والصورة مرفقة بها، أما في المحادثة نفسها فتُنسخ الصورة، فاضغط مطولًا على خانة الرسالة واختر «لصق».</string>
 
-    <string name="dest_title">الوجهات</string>
-    <string name="dest_desc">أضف وجهة لكل مادة، إضافةً إلى وجهة عامة. اترك الرابط فارغًا لبدء محادثة جديدة في كل مرة. لإضافة محادثة: افتحها في Claude أو Gemini أو ChatGPT، واضغط «مشاركة»، ثم انسخ رابطها أو شاركه مع هذا التطبيق.</string>
-    <string name="add_dest">+ إضافة وجهة</string>
-    <string name="edit">تعديل</string>
-    <string name="dest_name">الاسم (مثلًا COE 241)</string>
-    <string name="dest_link">رابط المحادثة (اختياري)</string>
-    <string name="paste_link">لصق الرابط</string>
-    <string name="new_chat">محادثة جديدة</string>
-    <string name="save">حفظ</string>
-    <string name="delete">حذف</string>
-    <string name="cancel">إلغاء</string>
-    <string name="err_name">أدخل اسمًا</string>
-    <string name="err_link">يجب أن يبدأ الرابط بـ https://</string>
+    <string name="chats_title">المحادثات اليومية</string>
+    <string name="chats_desc">يحتفظ كل تطبيق بمحادثة واحدة مدة ٢٤ ساعة. اضغط «محادثة جديدة» لبدء محادثة أخرى قبل ذلك.</string>
+    <string name="chat_active">المحادثة نفسها حتى %1$s</string>
+    <string name="chat_none">الإرسال القادم يبدأ محادثة جديدة</string>
+    <string name="chat_not_installed">غير مثبّت</string>
+    <string name="chat_reset">محادثة جديدة</string>
 
     <string name="language">اللغة</string>
     <string name="lang_en">English</string>
     <string name="lang_ar">العربية</string>
 
     <string name="s_loading">جارٍ التقاط الشاشة…</string>
-    <string name="s_hint">ارسم دائرة لإرسال جزء من الشاشة، أو اضغط على وجهة لإرسال الشاشة كاملة.</string>
-    <string name="s_hint_selected">تمّ تحديد الجزء. اضغط على وجهة.</string>
+    <string name="s_hint">ارسم دائرة لإرسال جزء من الشاشة، أو اضغط على أحد التطبيقات لإرسال الشاشة كاملة.</string>
+    <string name="s_hint_selected">تمّ تحديد الجزء. اضغط على أحد التطبيقات.</string>
+    <string name="s_same_chat">المحادثة نفسها</string>
+    <string name="s_next_new">محادثة جديدة</string>
+    <string name="s_new_chat">ابدأ محادثة جديدة</string>
     <string name="s_clear">الشاشة كاملة</string>
     <string name="s_settings">الإعدادات</string>
     <string name="s_cancel">إلغاء</string>
-    <string name="s_no_shot">لم تصل لقطة الشاشة. فعّل خيار «استخدام لقطة الشاشة» في إعدادات المساعد الرقمي.</string>
-    <string name="s_no_destinations">لا توجد وجهات بعد. أضفها من الإعدادات.</string>
+    <string name="s_no_shot">لم تصل لقطة الشاشة. استخدم الزر العائم، أو فعّل خيار «استخدام لقطة الشاشة» في إعدادات المساعد الرقمي.</string>
+    <string name="s_no_apps">لا يوجد تطبيق Claude ولا Gemini ولا ChatGPT على الجهاز.</string>
 
+    <string name="t_new_chat">بدأت محادثة جديدة، وسيُرسَل إليها ما بعدها مدة ٢٤ ساعة.</string>
     <string name="t_copied">نُسخت الصورة. اضغط مطولًا على خانة الرسالة واختر «لصق».</string>
-    <string name="t_link_failed">تعذّر فتح رابط المحادثة، فافتُتح التطبيق بدلًا منه. الصورة منسوخة.</string>
     <string name="t_app_missing">تطبيق %1$s غير مثبّت.</string>
     <string name="t_error">تعذّر حفظ لقطة الشاشة.</string>
+    <string name="t_capture_failed">تعذّر التقاط الشاشة (الرمز %1$d). أعد المحاولة.</string>
 
-    <string name="a11y_label">اسأل الشاشة: الإرسال التلقائي</string>
-    <string name="a11y_desc">بعد اختيارك وجهةً مباشرةً، تلصق هذه الخدمة لقطة الشاشة وتضغط «إرسال» في Claude أو Gemini أو ChatGPT. لا تعمل إلا لثوانٍ معدودة بعد كل إرسال، وفي هذه التطبيقات الثلاثة فقط.</string>
+    <string name="a11y_label">اسأل الشاشة</string>
+    <string name="a11y_desc">يضيف زرًا يلتقط الشاشة ويرسلها إلى Claude أو Gemini أو ChatGPT. وعند تفعيل الإرسال التلقائي، يلصق الصورة ويضغط «إرسال» في هذه التطبيقات الثلاثة فقط، ولثوانٍ معدودة بعد كل إرسال.</string>
 </resources>

@@ -1,19 +1,29 @@
 package com.darkachli.screenask;
 
+import android.accessibilityservice.AccessibilityButtonController;
 import android.accessibilityservice.AccessibilityService;
 import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.PixelFormat;
+import android.hardware.HardwareBuffer;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.Display;
+import android.view.KeyEvent;
+import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.widget.Toast;
 
 import java.util.ArrayDeque;
 import java.util.Locale;
 
 /**
- * Optional. Right after a send, pastes the screenshot into the message box
- * and presses Send in the AI app. It does nothing unless a send is pending,
- * and a pending send expires after a few seconds.
+ * Accessibility service with two jobs:
+ * 1. Trigger: the floating accessibility button (or accessibility shortcut) takes a
+ *    screenshot and shows ScreenAsk on top of the current screen.
+ * 2. Auto-send: right after a send, pastes the image and presses Send in the AI app.
+ *    It does nothing unless a send is pending, and a pending send expires in seconds.
  */
 public class AutoSendService extends AccessibilityService {
 
@@ -27,6 +37,18 @@ public class AutoSendService extends AccessibilityService {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable step = this::attempt;
 
+    private WindowManager wm;
+    private OverlayUi overlay;
+    private boolean overlayShown;
+
+    private final AccessibilityButtonController.AccessibilityButtonCallback buttonCallback =
+            new AccessibilityButtonController.AccessibilityButtonCallback() {
+                @Override
+                public void onClicked(AccessibilityButtonController controller) {
+                    capture();
+                }
+            };
+
     static boolean isRunning() {
         return running;
     }
@@ -34,11 +56,15 @@ public class AutoSendService extends AccessibilityService {
     @Override
     protected void onServiceConnected() {
         running = true;
+        wm = getSystemService(WindowManager.class);
+        getAccessibilityButtonController().registerAccessibilityButtonCallback(buttonCallback);
     }
 
     @Override
     public boolean onUnbind(Intent intent) {
         running = false;
+        getAccessibilityButtonController().unregisterAccessibilityButtonCallback(buttonCallback);
+        hideOverlay();
         return super.onUnbind(intent);
     }
 
@@ -46,8 +72,70 @@ public class AutoSendService extends AccessibilityService {
     public void onDestroy() {
         running = false;
         handler.removeCallbacks(step);
+        hideOverlay();
         super.onDestroy();
     }
+
+    // ---------- Trigger ----------
+
+    private void capture() {
+        if (overlayShown) {
+            hideOverlay();
+            return;
+        }
+        takeScreenshot(Display.DEFAULT_DISPLAY, getMainExecutor(), new TakeScreenshotCallback() {
+            @Override
+            public void onSuccess(ScreenshotResult result) {
+                HardwareBuffer buffer = result.getHardwareBuffer();
+                Bitmap hw = Bitmap.wrapHardwareBuffer(buffer, result.getColorSpace());
+                Bitmap bmp = hw == null ? null : hw.copy(Bitmap.Config.ARGB_8888, false);
+                buffer.close();
+                showOverlay(bmp);
+            }
+
+            @Override
+            public void onFailure(int errorCode) {
+                Toast.makeText(AutoSendService.this, getString(R.string.t_capture_failed, errorCode), Toast.LENGTH_LONG).show();
+            }
+        });
+    }
+
+    private void showOverlay(Bitmap bmp) {
+        if (overlay == null) {
+            overlay = new OverlayUi(this, this::hideOverlay);
+            overlay.root.setFocusableInTouchMode(true);
+            overlay.root.setOnKeyListener((v, code, e) -> {
+                if (code == KeyEvent.KEYCODE_BACK && e.getAction() == KeyEvent.ACTION_UP) {
+                    hideOverlay();
+                    return true;
+                }
+                return false;
+            });
+        }
+        overlay.refresh();
+        overlay.setBitmap(bmp);
+        if (!overlayShown) {
+            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                    WindowManager.LayoutParams.MATCH_PARENT,
+                    WindowManager.LayoutParams.MATCH_PARENT,
+                    WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                    PixelFormat.TRANSLUCENT);
+            wm.addView(overlay.root, lp);
+            overlayShown = true;
+            overlay.root.requestFocus();
+        }
+    }
+
+    private void hideOverlay() {
+        if (overlayShown && overlay != null) {
+            wm.removeViewImmediate(overlay.root);
+            overlay.clear();
+        }
+        overlayShown = false;
+    }
+
+    // ---------- Auto-send ----------
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
