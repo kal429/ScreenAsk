@@ -1,0 +1,43 @@
+plugins {
+    id "com.android.application"
+}
+
+// The signing key is restored from the SIGNING_KEY GitHub secret during the build.
+// Keeping the same key lets each new APK install over the previous one.
+def releaseKey = rootProject.file("release.jks")
+
+android {
+    namespace "com.darkachli.screenask"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.darkachli.screenask"
+        minSdk 29
+        targetSdk 35
+        versionCode Integer.parseInt(System.getenv("GITHUB_RUN_NUMBER") ?: "1")
+        versionName "1.0." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
+    }
+
+    signingConfigs {
+        if (releaseKey.exists()) {
+            release {
+                storeFile releaseKey
+                storePassword "screenask"
+                keyAlias "screenask"
+                keyPassword "screenask"
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig releaseKey.exists() ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
