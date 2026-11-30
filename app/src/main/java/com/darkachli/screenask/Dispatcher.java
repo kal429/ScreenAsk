@@ -89,11 +89,14 @@ final class Dispatcher {
         if (cm != null) cm.setPrimaryClip(clip);
         launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         c.startActivity(launch);
+        boolean openLatest = service && t == AiTarget.GEMINI;
         if (auto) {
-            Pending.set(t, true, true, text, 0, "", Pending.LIFETIME_MS);
+            Pending.set(t, true, true, text, 0, "", Pending.LIFETIME_MS, openLatest);
             return SAME_AUTO;
         }
-        if (service && !text.isEmpty()) Pending.set(t, false, false, text, 0, "", Pending.LIFETIME_MS);
+        if (service && (!text.isEmpty() || openLatest)) {
+            Pending.set(t, false, false, text, 0, "", Pending.LIFETIME_MS, openLatest);
+        }
         return SAME_COPIED;
     }
 }
