@@ -4,7 +4,7 @@
     <string name="author">تطوير: MHD Eyad Darkachli</string>
 
     <string name="how_title">طريقة الاستخدام</string>
-    <string name="how_desc">في أي شاشة، اضغط على الزر العائم للتطبيق. ارسم دائرة حول جزء من الشاشة إن أردت إرساله وحده، ثم اضغط على Claude أو Gemini أو ChatGPT. وإن لم ترسم دائرة، تُرسَل الشاشة كاملة.\n\nأول إرسال إلى أي تطبيق يبدأ محادثة جديدة، وما بعده يُرسَل إلى المحادثة نفسها مدة ٢٤ ساعة، ثم تبدأ محادثة جديدة.</string>
+    <string name="how_desc">في أي شاشة، اضغط على الزر العائم للتطبيق. ارسم دائرة حول جزء من الشاشة إن أردت إرساله وحده، ثم اضغط على Claude أو Gemini أو ChatGPT. وإن لم ترسم دائرة، تُرسَل الشاشة كاملة. ويمكنك كتابة رسالة تُرسَل مع الصورة.\n\nأول إرسال إلى أي تطبيق يبدأ محادثة جديدة، وما بعده يُرسَل إلى المحادثة نفسها مدة ٢٤ ساعة، ثم تبدأ محادثة جديدة.</string>
 
     <string name="setup_title">الإعداد</string>
     <string name="step_a11y">١. فعّل التطبيق من إعدادات إمكانية الوصول</string>
@@ -53,4 +53,28 @@
 
     <string name="a11y_label">اسأل الشاشة</string>
     <string name="a11y_desc">يضيف زرًا يلتقط الشاشة ويرسلها إلى Claude أو Gemini أو ChatGPT. وعند تفعيل الإرسال التلقائي، يلصق الصورة ويضغط «إرسال» في هذه التطبيقات الثلاثة فقط، ولثوانٍ معدودة بعد كل إرسال.</string>
+
+    <string name="keep_same">الاحتفاظ بالمحادثة نفسها مدة ٢٤ ساعة</string>
+    <string name="chat_always_new">كل إرسال يبدأ محادثة جديدة</string>
+    <string name="chat_use_open">استخدام المحادثة المفتوحة</string>
+    <string name="t_pinned">سيُرسَل ما بعده إلى المحادثة المفتوحة الآن في %1$s مدة ٢٤ ساعة. افتح المحادثة التي تريدها في %1$s أولًا إن لم تفعل.</string>
+    <string name="t_new_chat_once">بدأت محادثة جديدة.</string>
+
+    <string name="claude_title">Claude: أول إرسال في اليوم</string>
+    <string name="claude_desc">يسأل Claude «إلى أين ترسل» عند استلام صورة. يمكن للتطبيق أن يختار عنك (يجب تفعيل مفتاح إمكانية الوصول في خطوات الإعداد):</string>
+    <string name="claude_new">محادثة جديدة (يضغط «جلسة جديدة»)</string>
+    <string name="claude_project">أحدث محادثة في مشروع</string>
+    <string name="claude_ask">أختار بنفسي في كل مرة</string>
+    <string name="claude_project_hint">اسم المشروع كما يظهر في Claude تمامًا (مثل COE 301)</string>
+    <string name="btn_save">حفظ</string>
+    <string name="t_saved">تم الحفظ</string>
+    <string name="claude_note">لا تستطيع التطبيقات الأخرى فتح محادثة جديدة داخل مشروع في Claude، لذلك يُرسِل خيار «أحدث محادثة في مشروع» إلى أحدث محادثة من ذلك المشروع في قائمة Claude. ومع خيار «أختار بنفسي» اضغط أنت على أي محادثة، وسيُرسَل ما بعدها إلى تلك المحادثة مدة ٢٤ ساعة. وفي نافذة «إلى أين ترسل» في Claude أبقِ خيار «المشاركة دائمًا في جلسة جديدة» مطفأً، وإلا تخطّى Claude النافذة وبدأ محادثة جديدة دائمًا.</string>
+
+    <string name="diag_title">فحص الإرسال التلقائي</string>
+    <string name="diag_desc">إذا لم يتمكن الإرسال التلقائي من الضغط على زر الإرسال، يظهر هنا ما وجده على الشاشة. أرسل لقطة منه لمطابقة الزر.</string>
+    <string name="diag_empty">لا يوجد شيء مسجَّل بعد.</string>
+    <string name="diag_clear">مسح</string>
+    <string name="t_autosend_failed">لم يكتمل الإرسال التلقائي في %1$s. انظر الإعدادات › فحص الإرسال التلقائي.</string>
+
+    <string name="s_caption_hint">أضف رسالة (اختياري)</string>
 </resources>

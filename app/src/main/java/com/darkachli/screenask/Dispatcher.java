@@ -46,8 +46,10 @@ final class Dispatcher {
         return f;
     }
 
-    static int send(Context c, AiTarget t, Uri image, boolean forceNewChat) {
-        boolean auto = Store.autoSend(c) && AutoSendService.isRunning();
+    static int send(Context c, AiTarget t, Uri image, boolean forceNewChat, String caption) {
+        boolean service = AutoSendService.isRunning();
+        boolean auto = Store.autoSend(c) && service;
+        String text = caption == null ? "" : caption.trim();
         ClipData clip = ClipData.newUri(c.getContentResolver(), "Screenshot", image);
 
         if (forceNewChat || !Store.sessionActive(c, t)) {
@@ -56,14 +58,27 @@ final class Dispatcher {
                     .putExtra(Intent.EXTRA_STREAM, image)
                     .setPackage(t.pkg)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            if (!text.isEmpty()) share.putExtra(Intent.EXTRA_TEXT, text);
             share.setClipData(clip);
             try {
                 c.startActivity(share);
             } catch (ActivityNotFoundException e) {
                 return APP_MISSING;
             }
-            Store.startSession(c, t);
-            if (auto) Pending.set(t.pkg, false);
+            if (Store.keepSameChat(c)) Store.startSession(c, t);
+
+            // Claude shows its own "Send to" sheet: pick New session or a chat in the chosen project.
+            int pick = 0;
+            long life = Pending.LIFETIME_MS;
+            if (t == AiTarget.CLAUDE) {
+                int mode = Store.claudeMode(c);
+                if (mode == Store.CLAUDE_NEW) pick = 1;
+                else if (mode == Store.CLAUDE_PROJECT && !Store.claudeProject(c).isEmpty()) pick = 2;
+                else life = Pending.ASK_LIFETIME_MS;
+            }
+            if (service && (auto || !text.isEmpty() || pick != 0)) {
+                Pending.set(t, false, auto, text, pick, Store.claudeProject(c), life);
+            }
             return NEW_CHAT;
         }
 
@@ -75,9 +90,10 @@ final class Dispatcher {
         launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         c.startActivity(launch);
         if (auto) {
-            Pending.set(t.pkg, true);
+            Pending.set(t, true, true, text, 0, "", Pending.LIFETIME_MS);
             return SAME_AUTO;
         }
+        if (service && !text.isEmpty()) Pending.set(t, false, false, text, 0, "", Pending.LIFETIME_MS);
         return SAME_COPIED;
     }
 }

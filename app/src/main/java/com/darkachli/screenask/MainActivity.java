@@ -17,6 +17,9 @@ import android.util.TypedValue;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.EditText;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Switch;
@@ -31,6 +34,10 @@ public class MainActivity extends Activity {
     private TextView a11yStatus;
     private TextView assistStatus;
     private Switch autoSwitch;
+    private Switch keepSwitch;
+    private RadioGroup claudeGroup;
+    private EditText projectName;
+    private TextView diag;
     private LinearLayout chats;
 
     @Override
@@ -125,9 +132,63 @@ public class MainActivity extends Activity {
         root.addView(text(getString(R.string.auto_send_hint), 14, false));
 
         root.addView(header(R.string.chats_title));
+        keepSwitch = new Switch(this);
+        keepSwitch.setText(R.string.keep_same);
+        keepSwitch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        keepSwitch.setPadding(0, dp(8), 0, dp(4));
+        keepSwitch.setOnCheckedChangeListener((b, on) -> {
+            Store.setKeepSameChat(this, on);
+            renderChats();
+        });
+        root.addView(keepSwitch);
         root.addView(text(getString(R.string.chats_desc), 14, false));
         chats = vertical();
         root.addView(chats);
+
+        // Claude: what to pick in Claude's "Send to" sheet on the first send of a day.
+        root.addView(header(R.string.claude_title));
+        root.addView(text(getString(R.string.claude_desc), 14, false));
+        claudeGroup = new RadioGroup(this);
+        int[][] modes = {{Store.CLAUDE_NEW, R.string.claude_new}, {Store.CLAUDE_PROJECT, R.string.claude_project},
+                {Store.CLAUDE_ASK, R.string.claude_ask}};
+        for (int[] m : modes) {
+            RadioButton rb = new RadioButton(this);
+            rb.setId(View.generateViewId());
+            rb.setTag(m[0]);
+            rb.setText(m[1]);
+            rb.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+            rb.setPadding(0, dp(6), 0, dp(6));
+            claudeGroup.addView(rb);
+        }
+        claudeGroup.setOnCheckedChangeListener((g, id) -> {
+            View v = g.findViewById(id);
+            if (v != null) Store.setClaudeMode(this, (Integer) v.getTag());
+            projectName.setEnabled(Store.claudeMode(this) == Store.CLAUDE_PROJECT);
+        });
+        root.addView(claudeGroup);
+        projectName = new EditText(this);
+        projectName.setHint(R.string.claude_project_hint);
+        projectName.setSingleLine(true);
+        projectName.setOnFocusChangeListener((v, has) -> {
+            if (!has) Store.setClaudeProject(this, projectName.getText().toString());
+        });
+        root.addView(projectName);
+        root.addView(button(R.string.btn_save, v -> {
+            Store.setClaudeProject(this, projectName.getText().toString());
+            android.widget.Toast.makeText(this, R.string.t_saved, android.widget.Toast.LENGTH_SHORT).show();
+        }));
+        root.addView(text(getString(R.string.claude_note), 14, false));
+
+        // What auto-send saw the last time it could not finish.
+        root.addView(header(R.string.diag_title));
+        root.addView(text(getString(R.string.diag_desc), 14, false));
+        diag = text("", 12, false);
+        diag.setTextIsSelectable(true);
+        root.addView(diag);
+        root.addView(button(R.string.diag_clear, v -> {
+            Store.setDiagnostics(this, "");
+            diag.setText(R.string.diag_empty);
+        }));
 
         if (Build.VERSION.SDK_INT >= 33) {
             root.addView(header(R.string.language));
@@ -142,6 +203,16 @@ public class MainActivity extends Activity {
         a11yStatus.setText(isAccessibilityOn() ? R.string.status_ok : R.string.status_no);
         assistStatus.setText(isAssistant() ? R.string.status_ok : R.string.status_no);
         autoSwitch.setChecked(Store.autoSend(this));
+        keepSwitch.setChecked(Store.keepSameChat(this));
+        int mode = Store.claudeMode(this);
+        for (int i = 0; i < claudeGroup.getChildCount(); i++) {
+            View v = claudeGroup.getChildAt(i);
+            if ((Integer) v.getTag() == mode) claudeGroup.check(v.getId());
+        }
+        projectName.setText(Store.claudeProject(this));
+        projectName.setEnabled(mode == Store.CLAUDE_PROJECT);
+        String d = Store.diagnostics(this);
+        diag.setText(d.isEmpty() ? getString(R.string.diag_empty) : d);
         renderChats();
     }
 
@@ -151,6 +222,8 @@ public class MainActivity extends Activity {
             String state;
             if (!Dispatcher.isInstalled(this, t)) {
                 state = getString(R.string.chat_not_installed);
+            } else if (!Store.keepSameChat(this)) {
+                state = getString(R.string.chat_always_new);
             } else if (Store.sessionActive(this, t)) {
                 long until = Store.sessionStart(this, t) + Store.SESSION_MS;
                 String when = DateFormat.getMediumDateFormat(this).format(new Date(until)) + " "
@@ -166,7 +239,19 @@ public class MainActivity extends Activity {
                 renderChats();
             });
             reset.setEnabled(Store.sessionActive(this, t));
-            LinearLayout r = row(info, reset);
+            // Pin the chat that is open in the app right now for the next 24 hours.
+            Button pin = button(R.string.chat_use_open, v -> {
+                Store.startSession(this, t);
+                renderChats();
+                android.widget.Toast.makeText(this, getString(R.string.t_pinned, t.label), android.widget.Toast.LENGTH_LONG).show();
+            });
+            boolean ok = Dispatcher.isInstalled(this, t) && Store.keepSameChat(this);
+            pin.setEnabled(ok);
+            if (!ok) reset.setEnabled(false);
+            LinearLayout buttons = vertical();
+            buttons.addView(reset);
+            buttons.addView(pin);
+            LinearLayout r = row(info, buttons);
             r.setPadding(0, dp(6), 0, dp(6));
             chats.addView(r);
         }

@@ -14,6 +14,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.CheckBox;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -40,6 +41,7 @@ final class OverlayUi {
     private final TextView hint;
     private final LinearLayout aiRow;
     private final CheckBox newChat;
+    private final EditText caption;
     private Bitmap shot;
     private boolean busy;
 
@@ -68,6 +70,18 @@ final class OverlayUi {
         hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         hint.setText(R.string.s_loading);
         panel.addView(hint);
+
+        caption = new EditText(c);
+        caption.setHint(R.string.s_caption_hint);
+        caption.setTextColor(Color.WHITE);
+        caption.setHintTextColor(0xFF9A9A9A);
+        caption.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        caption.setMaxLines(4);
+        caption.setBackgroundColor(0xFF262626);
+        caption.setPadding(dp(12), dp(10), dp(12), dp(10));
+        LinearLayout.LayoutParams capLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        capLp.topMargin = dp(10);
+        panel.addView(caption, capLp);
 
         aiRow = new LinearLayout(c);
         aiRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -111,6 +125,7 @@ final class OverlayUi {
     void refresh() {
         busy = false;
         newChat.setChecked(false);
+        caption.setText("");
         aiRow.removeAllViews();
         int shown = 0;
         for (AiTarget t : AiTarget.values()) {
@@ -160,6 +175,7 @@ final class OverlayUi {
         final Bitmap src = shot;
         final Rect crop = draw.getCropRect();
         final boolean forceNew = newChat.isChecked();
+        final String text = caption.getText() == null ? "" : caption.getText().toString();
         final Context app = ctx.getApplicationContext();
         new Thread(() -> {
             Uri uri = null;
@@ -171,19 +187,19 @@ final class OverlayUi {
             } catch (Exception ignored) {
             }
             final Uri result = uri;
-            main.post(() -> deliver(t, result, forceNew));
+            main.post(() -> deliver(t, result, forceNew, text));
         }).start();
     }
 
-    private void deliver(AiTarget t, Uri uri, boolean forceNew) {
+    private void deliver(AiTarget t, Uri uri, boolean forceNew, String text) {
         if (uri == null) {
             busy = false;
             toast(ctx.getString(R.string.t_error));
             return;
         }
-        switch (Dispatcher.send(ctx, t, uri, forceNew)) {
+        switch (Dispatcher.send(ctx, t, uri, forceNew, text)) {
             case Dispatcher.NEW_CHAT:
-                toast(ctx.getString(R.string.t_new_chat));
+                toast(ctx.getString(Store.keepSameChat(ctx) ? R.string.t_new_chat : R.string.t_new_chat_once));
                 break;
             case Dispatcher.SAME_COPIED:
                 toast(ctx.getString(R.string.t_copied));

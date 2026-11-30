@@ -4,7 +4,7 @@
     <string name="author">by MHD Eyad Darkachli</string>
 
     <string name="how_title">How to use</string>
-    <string name="how_desc">On any screen, tap the floating ScreenAsk button. Draw a circle around a part of the screen if you want only that part, then tap Claude, Gemini or ChatGPT. Without a circle, the whole screen is sent.\n\nThe first send to an app starts a new chat. Later sends go to that same chat for 24 hours, then a new chat starts.</string>
+    <string name="how_desc">On any screen, tap the floating ScreenAsk button. Draw a circle around a part of the screen if you want only that part, then tap Claude, Gemini or ChatGPT. Without a circle, the whole screen is sent. You can type a message to go with the image.\n\nThe first send to an app starts a new chat. Later sends go to that same chat for 24 hours, then a new chat starts.</string>
 
     <string name="setup_title">Setup</string>
     <string name="step_a11y">1. Turn on ScreenAsk in Accessibility</string>
@@ -53,4 +53,28 @@
 
     <string name="a11y_label">ScreenAsk</string>
     <string name="a11y_desc">Adds a button that takes a screenshot and sends it to Claude, Gemini or ChatGPT. With auto-send on, it also pastes the image and presses Send in those three apps, only for a few seconds after each send.</string>
+
+    <string name="keep_same">Keep the same chat for 24 hours</string>
+    <string name="chat_always_new">Every send starts a new chat</string>
+    <string name="chat_use_open">Use the open chat</string>
+    <string name="t_pinned">Next sends go to the chat that is open in %1$s now, for 24 hours. Open the chat you want in %1$s first if you have not.</string>
+    <string name="t_new_chat_once">New chat started.</string>
+
+    <string name="claude_title">Claude: first send of the day</string>
+    <string name="claude_desc">Claude asks “Send to” when it receives an image. ScreenAsk can choose for you (the accessibility switch in Setup must be on):</string>
+    <string name="claude_new">New chat (taps “New session”)</string>
+    <string name="claude_project">Newest chat in a project</string>
+    <string name="claude_ask">Let me choose each time</string>
+    <string name="claude_project_hint">Project name, exactly as Claude shows it (e.g. COE 301)</string>
+    <string name="btn_save">Save</string>
+    <string name="t_saved">Saved</string>
+    <string name="claude_note">Other apps cannot open a new chat inside a Claude project, so “Newest chat in a project” sends to the most recent chat of that project shown in Claude’s list. With “Let me choose”, tap any chat yourself; your next sends go to that chat for 24 hours. In Claude’s “Send to” box, keep “Always share to a new session” off, or Claude will skip the box and always start a new chat.</string>
+
+    <string name="diag_title">Auto-send check</string>
+    <string name="diag_desc">If auto-send could not press Send, this shows what it found on the screen. Send a screenshot of it so the button can be matched.</string>
+    <string name="diag_empty">Nothing recorded yet.</string>
+    <string name="diag_clear">Clear</string>
+    <string name="t_autosend_failed">Auto-send could not finish in %1$s. See Settings › Auto-send check.</string>
+
+    <string name="s_caption_hint">Add a message (optional)</string>
 </resources>
