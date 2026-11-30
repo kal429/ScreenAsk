@@ -1,12 +1,9 @@
 package com.darkachli.screenask;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.app.LocaleManager;
 import android.app.role.RoleManager;
 import android.content.ActivityNotFoundException;
-import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.graphics.Typeface;
@@ -15,50 +12,31 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.LocaleList;
 import android.provider.Settings;
-import android.text.Editable;
-import android.text.InputType;
-import android.text.TextWatcher;
+import android.text.format.DateFormat;
 import android.util.TypedValue;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
-import android.widget.EditText;
 import android.widget.LinearLayout;
-import android.widget.RadioButton;
-import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
 
-import java.util.EnumMap;
-import java.util.List;
+import java.util.Date;
 import java.util.Locale;
-import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
-/** Setup steps, destinations and settings. */
+/** Setup steps, the daily chat of each AI, and settings. */
 public class MainActivity extends Activity {
 
-    private static final Pattern URL = Pattern.compile("https?://\\S+");
-
-    private TextView assistStatus;
     private TextView a11yStatus;
+    private TextView assistStatus;
     private Switch autoSwitch;
-    private LinearLayout destList;
+    private LinearLayout chats;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         setContentView(buildUi());
-        handleShare(getIntent());
-    }
-
-    @Override
-    protected void onNewIntent(Intent intent) {
-        super.onNewIntent(intent);
-        setIntent(intent);
-        handleShare(intent);
     }
 
     @Override
@@ -66,8 +44,6 @@ public class MainActivity extends Activity {
         super.onResume();
         refresh();
     }
-
-    // ---------- UI building ----------
 
     private int dp(int v) {
         return Math.round(v * getResources().getDisplayMetrics().density);
@@ -121,16 +97,8 @@ public class MainActivity extends Activity {
         root.addView(header(R.string.how_title));
         root.addView(text(getString(R.string.how_desc), 15, false));
 
+        // Step 1: accessibility (floating button + auto-send)
         root.addView(header(R.string.setup_title));
-        root.addView(text(getString(R.string.step_assistant), 15, true));
-        root.addView(text(getString(R.string.step_assistant_desc), 14, false));
-        assistStatus = text("", 14, true);
-        root.addView(assistStatus);
-        root.addView(button(R.string.btn_open_assistant, v -> openDefaultApps()));
-
-        root.addView(text(getString(R.string.step_screenshot), 15, true));
-        root.addView(text(getString(R.string.step_cts), 15, true));
-
         root.addView(text(getString(R.string.step_a11y), 15, true));
         root.addView(text(getString(R.string.step_a11y_desc), 14, false));
         a11yStatus = text("", 14, true);
@@ -139,20 +107,27 @@ public class MainActivity extends Activity {
                 button(R.string.btn_open_a11y, v -> open(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))),
                 button(R.string.btn_app_info, v -> open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                         Uri.fromParts("package", getPackageName(), null))))));
+        root.addView(text(getString(R.string.step_shortcut), 14, false));
+
+        // Step 2 (optional): home long-press as assistant
+        root.addView(text(getString(R.string.step_assistant), 15, true));
+        root.addView(text(getString(R.string.step_assistant_desc), 14, false));
+        assistStatus = text("", 14, true);
+        root.addView(assistStatus);
+        root.addView(button(R.string.btn_open_assistant, v -> openDefaultApps()));
 
         autoSwitch = new Switch(this);
         autoSwitch.setText(R.string.auto_send);
         autoSwitch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        autoSwitch.setPadding(0, dp(12), 0, dp(4));
+        autoSwitch.setPadding(0, dp(16), 0, dp(4));
         autoSwitch.setOnCheckedChangeListener((b, on) -> Store.setAutoSend(this, on));
         root.addView(autoSwitch);
         root.addView(text(getString(R.string.auto_send_hint), 14, false));
 
-        root.addView(header(R.string.dest_title));
-        root.addView(text(getString(R.string.dest_desc), 14, false));
-        destList = vertical();
-        root.addView(destList);
-        root.addView(button(R.string.add_dest, v -> editDialog(null, null)));
+        root.addView(header(R.string.chats_title));
+        root.addView(text(getString(R.string.chats_desc), 14, false));
+        chats = vertical();
+        root.addView(chats);
 
         if (Build.VERSION.SDK_INT >= 33) {
             root.addView(header(R.string.language));
@@ -164,152 +139,38 @@ public class MainActivity extends Activity {
     }
 
     private void refresh() {
+        a11yStatus.setText(isAccessibilityOn() ? R.string.status_ok : R.string.status_no);
         assistStatus.setText(isAssistant() ? R.string.status_ok : R.string.status_no);
-        boolean a11y = isAccessibilityOn();
-        a11yStatus.setText(a11y ? R.string.status_ok : R.string.status_no);
         autoSwitch.setChecked(Store.autoSend(this));
-        renderDestinations();
+        renderChats();
     }
 
-    private void renderDestinations() {
-        destList.removeAllViews();
-        for (Store.Destination d : Store.load(this)) {
-            String where = d.isNewChat() ? getString(R.string.new_chat) : d.link;
-            TextView info = text(d.name + "\n" + AiTarget.fromKey(d.ai).label + "  •  " + where, 15, false);
-            info.setSingleLine(false);
-            info.setMaxLines(3);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            info.setLayoutParams(lp);
-            LinearLayout r = row(info, button(R.string.edit, v -> editDialog(d, null)));
-            r.setPadding(0, dp(6), 0, dp(6));
-            destList.addView(r);
-        }
-    }
-
-    // ---------- Destinations ----------
-
-    private void editDialog(Store.Destination existing, String presetLink) {
-        LinearLayout box = vertical();
-        box.setPadding(dp(20), dp(8), dp(20), dp(8));
-
-        EditText name = new EditText(this);
-        name.setHint(R.string.dest_name);
-        name.setSingleLine();
-        box.addView(name);
-
-        RadioGroup group = new RadioGroup(this);
-        Map<AiTarget, RadioButton> radios = new EnumMap<>(AiTarget.class);
+    private void renderChats() {
+        chats.removeAllViews();
         for (AiTarget t : AiTarget.values()) {
-            RadioButton rb = new RadioButton(this);
-            rb.setId(View.generateViewId());
-            rb.setText(t.label);
-            group.addView(rb);
-            radios.put(t, rb);
-        }
-        box.addView(group);
-
-        EditText link = new EditText(this);
-        link.setHint(R.string.dest_link);
-        link.setSingleLine();
-        link.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        link.addTextChangedListener(new TextWatcher() {
-            @Override
-            public void beforeTextChanged(CharSequence s, int a, int b, int c) {
-            }
-
-            @Override
-            public void onTextChanged(CharSequence s, int a, int b, int c) {
-            }
-
-            @Override
-            public void afterTextChanged(Editable s) {
-                AiTarget t = AiTarget.fromLink(s.toString());
-                if (t != null) group.check(radios.get(t).getId());
-            }
-        });
-        box.addView(link);
-        box.addView(button(R.string.paste_link, v -> {
-            ClipboardManager cm = getSystemService(ClipboardManager.class);
-            ClipData clip = cm == null ? null : cm.getPrimaryClip();
-            if (clip != null && clip.getItemCount() > 0) {
-                String u = extractUrl(clip.getItemAt(0).coerceToText(this));
-                if (u != null) link.setText(u);
-            }
-        }));
-
-        AiTarget selected = existing != null ? AiTarget.fromKey(existing.ai) : AiTarget.CLAUDE;
-        group.check(radios.get(selected).getId());
-        if (existing != null) {
-            name.setText(existing.name);
-            link.setText(existing.link);
-        }
-        if (presetLink != null) link.setText(presetLink);
-
-        ScrollView sv = new ScrollView(this);
-        sv.addView(box);
-        AlertDialog.Builder b = new AlertDialog.Builder(this)
-                .setTitle(existing == null ? R.string.add_dest : R.string.edit)
-                .setView(sv)
-                .setPositiveButton(R.string.save, null)
-                .setNegativeButton(R.string.cancel, null);
-        if (existing != null) {
-            b.setNeutralButton(R.string.delete, (dlg, w) -> {
-                List<Store.Destination> list = Store.load(this);
-                list.removeIf(x -> x.id.equals(existing.id));
-                Store.save(this, list);
-                renderDestinations();
-            });
-        }
-        AlertDialog dialog = b.create();
-        dialog.setOnShowListener(x -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-            String n = name.getText().toString().trim();
-            String l = link.getText().toString().trim();
-            if (n.isEmpty()) {
-                name.setError(getString(R.string.err_name));
-                return;
-            }
-            if (!l.isEmpty() && !l.startsWith("https://")) {
-                link.setError(getString(R.string.err_link));
-                return;
-            }
-            String ai = AiTarget.CLAUDE.key;
-            for (Map.Entry<AiTarget, RadioButton> e : radios.entrySet())
-                if (e.getValue().isChecked()) ai = e.getKey().key;
-
-            List<Store.Destination> list = Store.load(this);
-            if (existing == null) {
-                list.add(new Store.Destination(Store.newId(), n, ai, l));
+            String state;
+            if (!Dispatcher.isInstalled(this, t)) {
+                state = getString(R.string.chat_not_installed);
+            } else if (Store.sessionActive(this, t)) {
+                long until = Store.sessionStart(this, t) + Store.SESSION_MS;
+                String when = DateFormat.getMediumDateFormat(this).format(new Date(until)) + " "
+                        + DateFormat.getTimeFormat(this).format(new Date(until));
+                state = getString(R.string.chat_active, when);
             } else {
-                for (Store.Destination d : list) {
-                    if (d.id.equals(existing.id)) {
-                        d.name = n;
-                        d.ai = ai;
-                        d.link = l;
-                    }
-                }
+                state = getString(R.string.chat_none);
             }
-            Store.save(this, list);
-            renderDestinations();
-            dialog.dismiss();
-        }));
-        dialog.show();
+            TextView info = text(t.label + "\n" + state, 15, false);
+            info.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            Button reset = button(R.string.chat_reset, v -> {
+                Store.endSession(this, t);
+                renderChats();
+            });
+            reset.setEnabled(Store.sessionActive(this, t));
+            LinearLayout r = row(info, reset);
+            r.setPadding(0, dp(6), 0, dp(6));
+            chats.addView(r);
+        }
     }
-
-    /** A conversation link shared from Claude, Gemini or ChatGPT opens the add dialog. */
-    private void handleShare(Intent intent) {
-        if (intent == null || !Intent.ACTION_SEND.equals(intent.getAction())) return;
-        String u = extractUrl(intent.getStringExtra(Intent.EXTRA_TEXT));
-        setIntent(new Intent(this, MainActivity.class));
-        if (u != null) editDialog(null, u);
-    }
-
-    private static String extractUrl(CharSequence s) {
-        if (s == null) return null;
-        Matcher m = URL.matcher(s);
-        return m.find() ? m.group() : null;
-    }
-
-    // ---------- System checks ----------
 
     private boolean isAssistant() {
         RoleManager rm = getSystemService(RoleManager.class);

@@ -2,59 +2,55 @@
 <resources>
     <string name="app_name">ScreenAsk</string>
     <string name="author">by MHD Eyad Darkachli</string>
-    <string name="general">General</string>
 
     <string name="how_title">How to use</string>
-    <string name="how_desc">On any screen, long-press the home button or the navigation handle. Draw a circle around a part of the screen if you want only that part, then tap a destination. Without a circle, the whole screen is sent.</string>
+    <string name="how_desc">On any screen, tap the floating ScreenAsk button. Draw a circle around a part of the screen if you want only that part, then tap Claude, Gemini or ChatGPT. Without a circle, the whole screen is sent.\n\nThe first send to an app starts a new chat. Later sends go to that same chat for 24 hours, then a new chat starts.</string>
 
     <string name="setup_title">Setup</string>
-    <string name="step_assistant">1. Make ScreenAsk the digital assistant app</string>
-    <string name="step_assistant_desc">Settings › Apps › Choose default apps › Digital assistant app › Device assistance app › ScreenAsk</string>
-    <string name="btn_open_assistant">Open default apps</string>
-    <string name="step_screenshot">2. On the same page, turn on “Use screenshot”.</string>
-    <string name="step_cts">3. Turn off Circle to Search so the long-press reaches ScreenAsk (Settings › Display › Navigation bar).</string>
-    <string name="step_a11y">4. Optional: turn on ScreenAsk Auto-send in Accessibility › Installed apps.</string>
-    <string name="step_a11y_desc">If the switch is greyed out: open App info, tap ⋮ at the top, choose “Allow restricted settings”, then try again.</string>
+    <string name="step_a11y">1. Turn on ScreenAsk in Accessibility</string>
+    <string name="step_a11y_desc">Settings › Accessibility › Installed apps › ScreenAsk › On. This adds the floating button and allows auto-send. If the switch is greyed out: open App info, tap ⋮ at the top, choose “Allow restricted settings”, then try again.</string>
+    <string name="step_shortcut">Tip: in the same ScreenAsk page you can choose how to open it: the floating button, or a shortcut such as pressing the side key and volume up together.</string>
     <string name="btn_open_a11y">Open accessibility</string>
     <string name="btn_app_info">App info</string>
+
+    <string name="step_assistant">2. Optional: home-button long-press</string>
+    <string name="step_assistant_desc">Settings › Apps › Choose default apps › Digital assistant app › ScreenAsk, and turn on “Use screenshot”. On some Samsung models the long-press only opens Circle to Search, whatever you choose here. If so, use the floating button.</string>
+    <string name="btn_open_assistant">Open default apps</string>
     <string name="status_ok">✓ Done</string>
     <string name="status_no">✗ Not done yet</string>
 
     <string name="auto_send">Auto-send (paste the image and press Send for me)</string>
-    <string name="auto_send_hint">Needs step 4. When off, the conversation opens with the image copied: long-press the message box and tap Paste.</string>
+    <string name="auto_send_hint">When off, a new chat opens with the image attached, and in the same chat the image is copied: long-press the message box and tap Paste.</string>
 
-    <string name="dest_title">Destinations</string>
-    <string name="dest_desc">Add one for each course, plus a general one. Leave the link empty to start a new chat each time. To add a conversation: open it in Claude, Gemini or ChatGPT, tap Share, copy or share its link to ScreenAsk.</string>
-    <string name="add_dest">+ Add destination</string>
-    <string name="edit">Edit</string>
-    <string name="dest_name">Name (for example COE 241)</string>
-    <string name="dest_link">Conversation link (optional)</string>
-    <string name="paste_link">Paste link</string>
-    <string name="new_chat">New chat</string>
-    <string name="save">Save</string>
-    <string name="delete">Delete</string>
-    <string name="cancel">Cancel</string>
-    <string name="err_name">Enter a name</string>
-    <string name="err_link">The link must start with https://</string>
+    <string name="chats_title">Daily chats</string>
+    <string name="chats_desc">Each app keeps one chat for 24 hours. Tap New chat to start a fresh one before then.</string>
+    <string name="chat_active">Same chat until %1$s</string>
+    <string name="chat_none">The next send starts a new chat</string>
+    <string name="chat_not_installed">Not installed</string>
+    <string name="chat_reset">New chat</string>
 
     <string name="language">Language</string>
     <string name="lang_en">English</string>
     <string name="lang_ar">العربية</string>
 
     <string name="s_loading">Capturing the screen…</string>
-    <string name="s_hint">Draw a circle to send part of the screen, or tap a destination to send all of it.</string>
-    <string name="s_hint_selected">Area selected. Tap a destination.</string>
+    <string name="s_hint">Draw a circle to send part of the screen, or tap an app to send all of it.</string>
+    <string name="s_hint_selected">Area selected. Tap an app.</string>
+    <string name="s_same_chat">same chat</string>
+    <string name="s_next_new">new chat</string>
+    <string name="s_new_chat">Start a new chat</string>
     <string name="s_clear">Full screen</string>
     <string name="s_settings">Settings</string>
     <string name="s_cancel">Cancel</string>
-    <string name="s_no_shot">No screenshot was received. Turn on “Use screenshot” in the digital assistant settings.</string>
-    <string name="s_no_destinations">No destinations yet. Add them in Settings.</string>
+    <string name="s_no_shot">No screenshot was received. Use the floating button, or turn on “Use screenshot” in the digital assistant settings.</string>
+    <string name="s_no_apps">Claude, Gemini and ChatGPT are not installed.</string>
 
+    <string name="t_new_chat">New chat started. Your next sends go here for 24 hours.</string>
     <string name="t_copied">Image copied. Long-press the message box and tap Paste.</string>
-    <string name="t_link_failed">The conversation link could not be opened, so the app was opened instead. The image is copied.</string>
     <string name="t_app_missing">%1$s is not installed.</string>
     <string name="t_error">The screenshot could not be saved.</string>
+    <string name="t_capture_failed">The screenshot failed (code %1$d). Try again.</string>
 
-    <string name="a11y_label">ScreenAsk Auto-send</string>
-    <string name="a11y_desc">Right after you pick a destination in ScreenAsk, this pastes the screenshot and presses Send in Claude, Gemini or ChatGPT. It acts only for a few seconds after each send, only in those three apps.</string>
+    <string name="a11y_label">ScreenAsk</string>
+    <string name="a11y_desc">Adds a button that takes a screenshot and sends it to Claude, Gemini or ChatGPT. With auto-send on, it also pastes the image and presses Send in those three apps, only for a few seconds after each send.</string>
 </resources>

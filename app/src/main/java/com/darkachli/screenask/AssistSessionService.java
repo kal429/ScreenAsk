@@ -1,12 +1,67 @@
 package com.darkachli.screenask;
 
+import android.content.Context;
+import android.graphics.Bitmap;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.service.voice.VoiceInteractionSession;
 import android.service.voice.VoiceInteractionSessionService;
+import android.view.View;
 
+/** Trigger 2: the home-button long-press, when the device sends it to the assistant app. */
 public class AssistSessionService extends VoiceInteractionSessionService {
+
     @Override
     public VoiceInteractionSession onNewSession(Bundle args) {
-        return new AssistSession(this);
+        return new Session(this);
+    }
+
+    static final class Session extends VoiceInteractionSession {
+        private static final long SCREENSHOT_WAIT_MS = 3000;
+        private final Handler main = new Handler(Looper.getMainLooper());
+        private OverlayUi ui;
+        private boolean gotScreenshot;
+        private final Runnable noScreenshot = () -> {
+            if (!gotScreenshot && ui != null) ui.setHint(R.string.s_no_shot);
+        };
+
+        Session(Context c) {
+            super(c);
+        }
+
+        @Override
+        public View onCreateContentView() {
+            ui = new OverlayUi(getContext(), this::hide);
+            return ui.root;
+        }
+
+        @Override
+        public void onShow(Bundle args, int showFlags) {
+            super.onShow(args, showFlags);
+            if (ui == null) return;
+            ui.refresh();
+            if (gotScreenshot) return;
+            if ((showFlags & SHOW_WITH_SCREENSHOT) == 0) {
+                ui.setHint(R.string.s_no_shot);
+            } else {
+                main.postDelayed(noScreenshot, SCREENSHOT_WAIT_MS);
+            }
+        }
+
+        @Override
+        public void onHandleScreenshot(Bitmap screenshot) {
+            main.removeCallbacks(noScreenshot);
+            gotScreenshot = true;
+            if (ui != null) ui.setBitmap(screenshot);
+        }
+
+        @Override
+        public void onHide() {
+            super.onHide();
+            main.removeCallbacks(noScreenshot);
+            gotScreenshot = false;
+            if (ui != null) ui.clear();
+        }
     }
 }

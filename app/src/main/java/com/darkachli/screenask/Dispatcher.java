@@ -15,14 +15,18 @@ import java.io.IOException;
 /** Saves the screenshot and hands it to the chosen AI app. */
 final class Dispatcher {
 
-    static final int SENT = 0;          // opened, auto-send will finish it (or a new chat got the image)
-    static final int COPIED = 1;        // conversation opened, user pastes the image
-    static final int LINK_FAILED = 2;   // app opened without the conversation, image copied
+    static final int NEW_CHAT = 0;     // shared into a new chat
+    static final int SAME_AUTO = 1;    // app reopened, auto-send pastes and sends
+    static final int SAME_COPIED = 2;  // app reopened, user pastes the image
     static final int APP_MISSING = 3;
 
     private static final long KEEP_MS = 60 * 60 * 1000L;
 
     private Dispatcher() {
+    }
+
+    static boolean isInstalled(Context c, AiTarget t) {
+        return c.getPackageManager().getLaunchIntentForPackage(t.pkg) != null;
     }
 
     static File save(Context c, Bitmap b) throws IOException {
@@ -42,12 +46,11 @@ final class Dispatcher {
         return f;
     }
 
-    static int send(Context c, Store.Destination d, Uri image) {
-        AiTarget t = AiTarget.fromKey(d.ai);
+    static int send(Context c, AiTarget t, Uri image, boolean forceNewChat) {
         boolean auto = Store.autoSend(c) && AutoSendService.isRunning();
         ClipData clip = ClipData.newUri(c.getContentResolver(), "Screenshot", image);
 
-        if (d.isNewChat()) {
+        if (forceNewChat || !Store.sessionActive(c, t)) {
             Intent share = new Intent(Intent.ACTION_SEND)
                     .setType("image/png")
                     .putExtra(Intent.EXTRA_STREAM, image)
@@ -59,27 +62,22 @@ final class Dispatcher {
             } catch (ActivityNotFoundException e) {
                 return APP_MISSING;
             }
+            Store.startSession(c, t);
             if (auto) Pending.set(t.pkg, false);
-            return SENT;
+            return NEW_CHAT;
         }
 
+        // Same chat: reopen the app where it was left and paste the image there.
+        Intent launch = c.getPackageManager().getLaunchIntentForPackage(t.pkg);
+        if (launch == null) return APP_MISSING;
         ClipboardManager cm = c.getSystemService(ClipboardManager.class);
         if (cm != null) cm.setPrimaryClip(clip);
-
-        Intent open = new Intent(Intent.ACTION_VIEW, Uri.parse(d.link))
-                .setPackage(t.pkg)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        int result = auto ? SENT : COPIED;
-        try {
-            c.startActivity(open);
-        } catch (ActivityNotFoundException e) {
-            Intent launch = c.getPackageManager().getLaunchIntentForPackage(t.pkg);
-            if (launch == null) return APP_MISSING;
-            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            c.startActivity(launch);
-            result = LINK_FAILED;
+        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        c.startActivity(launch);
+        if (auto) {
+            Pending.set(t.pkg, true);
+            return SAME_AUTO;
         }
-        if (auto) Pending.set(t.pkg, true);
-        return result;
+        return SAME_COPIED;
     }
 }

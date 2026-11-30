@@ -1,0 +1,204 @@
+package com.darkachli.screenask;
+
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.graphics.Rect;
+import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.io.File;
+
+/**
+ * The screen shown after a trigger: the screenshot (draw a circle to crop),
+ * one button per AI app, and a "new chat" option.
+ * Used by both the assistant (home long-press) and the floating button.
+ */
+final class OverlayUi {
+
+    interface Host {
+        void close();
+    }
+
+    private final Context ctx;
+    private final Host host;
+    private final Handler main = new Handler(Looper.getMainLooper());
+
+    final View root;
+    private final DrawView draw;
+    private final TextView hint;
+    private final LinearLayout aiRow;
+    private final CheckBox newChat;
+    private Bitmap shot;
+    private boolean busy;
+
+    OverlayUi(Context c, Host host) {
+        this.ctx = c;
+        this.host = host;
+
+        LinearLayout box = new LinearLayout(c);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackgroundColor(0xF0000000);
+        root = box;
+
+        draw = new DrawView(c);
+        draw.setListener(sel -> setHint(sel ? R.string.s_hint_selected : R.string.s_hint));
+        LinearLayout.LayoutParams drawLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
+        drawLp.setMargins(dp(12), dp(28), dp(12), dp(8));
+        box.addView(draw, drawLp);
+
+        LinearLayout panel = new LinearLayout(c);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setBackgroundColor(0xFF161616);
+        panel.setPadding(dp(16), dp(12), dp(16), dp(24));
+
+        hint = new TextView(c);
+        hint.setTextColor(Color.WHITE);
+        hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        hint.setText(R.string.s_loading);
+        panel.addView(hint);
+
+        aiRow = new LinearLayout(c);
+        aiRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rowLp.topMargin = dp(10);
+        panel.addView(aiRow, rowLp);
+
+        LinearLayout actions = new LinearLayout(c);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        actions.setGravity(Gravity.CENTER_VERTICAL);
+        newChat = new CheckBox(c);
+        newChat.setText(R.string.s_new_chat);
+        newChat.setTextColor(Color.WHITE);
+        actions.addView(newChat, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        actions.addView(action(R.string.s_clear, v -> draw.clearSelection()));
+        actions.addView(action(R.string.s_settings, v -> {
+            ctx.startActivity(new Intent(ctx, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            host.close();
+        }));
+        actions.addView(action(R.string.s_cancel, v -> host.close()));
+        panel.addView(actions);
+
+        box.addView(panel, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        refresh();
+    }
+
+    private int dp(int v) {
+        return Math.round(v * ctx.getResources().getDisplayMetrics().density);
+    }
+
+    private Button action(int text, View.OnClickListener l) {
+        Button b = new Button(ctx, null, android.R.attr.borderlessButtonStyle);
+        b.setText(text);
+        b.setTextColor(Color.WHITE);
+        b.setAllCaps(false);
+        b.setOnClickListener(l);
+        return b;
+    }
+
+    /** Called each time the overlay is shown. */
+    void refresh() {
+        busy = false;
+        newChat.setChecked(false);
+        aiRow.removeAllViews();
+        int shown = 0;
+        for (AiTarget t : AiTarget.values()) {
+            if (!Dispatcher.isInstalled(ctx, t)) continue;
+            Button b = new Button(ctx);
+            b.setAllCaps(false);
+            String sub = ctx.getString(Store.sessionActive(ctx, t) ? R.string.s_same_chat : R.string.s_next_new);
+            b.setText(t.label + "\n" + sub);
+            b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+            b.setOnClickListener(v -> send(t));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(72), 1f);
+            lp.setMarginEnd(dp(8));
+            aiRow.addView(b, lp);
+            shown++;
+        }
+        if (shown == 0) {
+            TextView none = new TextView(ctx);
+            none.setTextColor(Color.LTGRAY);
+            none.setText(R.string.s_no_apps);
+            aiRow.addView(none);
+        }
+    }
+
+    void setBitmap(Bitmap b) {
+        shot = b;
+        draw.setBitmap(b);
+        setHint(b == null ? R.string.s_no_shot : R.string.s_hint);
+    }
+
+    void setHint(int res) {
+        hint.setText(res);
+    }
+
+    void clear() {
+        shot = null;
+        draw.setBitmap(null);
+        setHint(R.string.s_loading);
+    }
+
+    private void send(AiTarget t) {
+        if (busy) return;
+        if (shot == null) {
+            toast(ctx.getString(R.string.s_no_shot));
+            return;
+        }
+        busy = true;
+        final Bitmap src = shot;
+        final Rect crop = draw.getCropRect();
+        final boolean forceNew = newChat.isChecked();
+        final Context app = ctx.getApplicationContext();
+        new Thread(() -> {
+            Uri uri = null;
+            try {
+                Bitmap b = src.getConfig() == Bitmap.Config.HARDWARE ? src.copy(Bitmap.Config.ARGB_8888, false) : src;
+                if (crop != null) b = Bitmap.createBitmap(b, crop.left, crop.top, crop.width(), crop.height());
+                File f = Dispatcher.save(app, b);
+                uri = ShotProvider.uriFor(f);
+            } catch (Exception ignored) {
+            }
+            final Uri result = uri;
+            main.post(() -> deliver(t, result, forceNew));
+        }).start();
+    }
+
+    private void deliver(AiTarget t, Uri uri, boolean forceNew) {
+        if (uri == null) {
+            busy = false;
+            toast(ctx.getString(R.string.t_error));
+            return;
+        }
+        switch (Dispatcher.send(ctx, t, uri, forceNew)) {
+            case Dispatcher.NEW_CHAT:
+                toast(ctx.getString(R.string.t_new_chat));
+                break;
+            case Dispatcher.SAME_COPIED:
+                toast(ctx.getString(R.string.t_copied));
+                break;
+            case Dispatcher.APP_MISSING:
+                busy = false;
+                toast(ctx.getString(R.string.t_app_missing, t.label));
+                return;
+            default:
+                break;
+        }
+        host.close();
+    }
+
+    private void toast(String s) {
+        Toast.makeText(ctx, s, Toast.LENGTH_LONG).show();
+    }
+}
