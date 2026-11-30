@@ -5,15 +5,24 @@ import android.content.SharedPreferences;
 
 /**
  * Settings, and the "daily chat" of each AI app: the first send starts a new chat,
- * and later sends go to that same chat until it is 24 hours old.
+ * and later sends go to that same chat until it is 24 hours old (if that option is on).
  */
 public final class Store {
 
     public static final long SESSION_MS = 24L * 60 * 60 * 1000;
 
+    /** What to choose in Claude's "Send to" sheet on the first send of a day. */
+    public static final int CLAUDE_NEW = 0;
+    public static final int CLAUDE_PROJECT = 1;
+    public static final int CLAUDE_ASK = 2;
+
     private static final String PREFS = "screenask";
     private static final String KEY_AUTO = "auto_send";
+    private static final String KEY_KEEP = "keep_same_chat";
     private static final String KEY_SESSION = "session_start_";
+    private static final String KEY_CLAUDE_MODE = "claude_mode";
+    private static final String KEY_CLAUDE_PROJECT = "claude_project";
+    private static final String KEY_DIAG = "autosend_diag";
 
     private Store() {
     }
@@ -30,12 +39,47 @@ public final class Store {
         prefs(c).edit().putBoolean(KEY_AUTO, on).apply();
     }
 
+    /** Keep sending to the same chat for 24 hours (on by default). */
+    public static boolean keepSameChat(Context c) {
+        return prefs(c).getBoolean(KEY_KEEP, true);
+    }
+
+    public static void setKeepSameChat(Context c, boolean on) {
+        prefs(c).edit().putBoolean(KEY_KEEP, on).apply();
+    }
+
+    public static int claudeMode(Context c) {
+        return prefs(c).getInt(KEY_CLAUDE_MODE, CLAUDE_NEW);
+    }
+
+    public static void setClaudeMode(Context c, int mode) {
+        prefs(c).edit().putInt(KEY_CLAUDE_MODE, mode).apply();
+    }
+
+    public static String claudeProject(Context c) {
+        return prefs(c).getString(KEY_CLAUDE_PROJECT, "");
+    }
+
+    public static void setClaudeProject(Context c, String name) {
+        prefs(c).edit().putString(KEY_CLAUDE_PROJECT, name == null ? "" : name.trim()).apply();
+    }
+
+    /** What the auto-send saw the last time it could not finish (to help fix it). */
+    public static String diagnostics(Context c) {
+        return prefs(c).getString(KEY_DIAG, "");
+    }
+
+    public static void setDiagnostics(Context c, String s) {
+        prefs(c).edit().putString(KEY_DIAG, s).apply();
+    }
+
     /** When the current chat with this AI started, or 0 if there is none. */
     public static long sessionStart(Context c, AiTarget t) {
         return prefs(c).getLong(KEY_SESSION + t.key, 0);
     }
 
     public static boolean sessionActive(Context c, AiTarget t) {
+        if (!keepSameChat(c)) return false;
         long start = sessionStart(c, t);
         return start > 0 && System.currentTimeMillis() - start < SESSION_MS;
     }

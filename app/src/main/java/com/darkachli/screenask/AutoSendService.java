@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.PixelFormat;
 import android.hardware.HardwareBuffer;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Display;
@@ -15,7 +16,10 @@ import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.Toast;
 
+import android.text.format.DateFormat;
+
 import java.util.ArrayDeque;
+import java.util.Date;
 import java.util.Locale;
 
 /**
@@ -121,6 +125,7 @@ public class AutoSendService extends AccessibilityService {
                     WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                     WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                     PixelFormat.TRANSLUCENT);
+            lp.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE;
             wm.addView(overlay.root, lp);
             overlayShown = true;
             overlay.root.requestFocus();
@@ -136,6 +141,10 @@ public class AutoSendService extends AccessibilityService {
     }
 
     // ---------- Auto-send ----------
+
+    /** Claude's share sheet: title and its "New session" row. */
+    private static final String[] SHEET_TITLES = {"send to", "إرسال إلى", "ارسال الى", "إرسال الى"};
+    private static final String[] NEW_SESSION_LABELS = {"new session", "جلسة جديدة"};
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
@@ -155,15 +164,46 @@ public class AutoSendService extends AccessibilityService {
     }
 
     private void attempt() {
-        Pending p = Pending.get();
+        Pending p = Pending.peek();
         if (p == null) return;
         AccessibilityNodeInfo root = getRootInActiveWindow();
-        if (root == null || root.getPackageName() == null || !p.pkg.contentEquals(root.getPackageName())) {
+        boolean inApp = root != null && root.getPackageName() != null && p.pkg.contentEquals(root.getPackageName());
+        if (p.expired()) {
+            if (!p.reported) {
+                p.reported = true;
+                report(p, inApp ? root : null);
+            }
+            Pending.clear();
+            return;
+        }
+        if (!inApp) {
             schedule(700);
             return;
         }
+
+        // 1. Claude's "Send to" sheet: tap New session, or the newest chat in the chosen project.
+        if (!p.picked) {
+            boolean sheet = hasText(root, SHEET_TITLES);
+            AccessibilityNodeInfo target = !sheet ? null
+                    : p.pick == 2 ? findProjectChat(root, p.project) : findLabel(root, NEW_SESSION_LABELS);
+            if (target != null && target.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                p.picked = true;
+                schedule(1500);
+                return;
+            }
+            // No sheet (Claude set to always share to a new session): carry on once the chat is open.
+            if (!sheet && p.age() > 3000 && findEditable(root) != null) {
+                p.picked = true;
+            } else {
+                schedule(700);
+                return;
+            }
+        }
+
+        AccessibilityNodeInfo field = findEditable(root);
+
+        // 2. Same chat: paste the copied image into the message box.
         if (p.needsPaste && !p.pasted) {
-            AccessibilityNodeInfo field = findEditable(root);
             if (field == null) {
                 schedule(700);
                 return;
@@ -175,12 +215,69 @@ public class AutoSendService extends AccessibilityService {
             schedule(1500); // give the app time to attach the image
             return;
         }
-        AccessibilityNodeInfo send = findSend(root);
+
+        // 3. Caption: type it unless the app already put it in the box.
+        if (!p.captioned) {
+            if (field == null) {
+                schedule(700);
+                return;
+            }
+            CharSequence now = field.getText();
+            if (now == null || !now.toString().contains(p.caption)) {
+                Bundle args = new Bundle();
+                args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, p.caption);
+                field.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
+                field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args);
+            }
+            p.captioned = true;
+            schedule(600);
+            return;
+        }
+
+        if (!p.pressSend) {
+            Pending.clear();
+            return;
+        }
+
+        // 4. Press Send (it is often disabled while the image uploads).
+        AccessibilityNodeInfo send = field == null ? null : findSend(root); // only on a chat screen
         if (send != null && send.isEnabled() && send.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
             Pending.clear();
             return;
         }
-        schedule(700); // the button is often disabled while the image uploads
+        schedule(700);
+    }
+
+    /** Saves what was on screen when auto-send gave up, so the button can be matched next time. */
+    private void report(Pending p, AccessibilityNodeInfo root) {
+        String step = !p.picked ? "choose chat" : (p.needsPaste && !p.pasted) ? "paste" : !p.captioned ? "caption" : "Send";
+        StringBuilder sb = new StringBuilder();
+        sb.append(p.label).append(" · ").append(step).append(" · ")
+                .append(DateFormat.getTimeFormat(this).format(new Date())).append('\n');
+        if (root == null) {
+            sb.append("(the app was not on screen)");
+        } else {
+            int n = 0;
+            ArrayDeque<AccessibilityNodeInfo> queue = new ArrayDeque<>();
+            queue.add(root);
+            while (!queue.isEmpty() && n < 30) {
+                AccessibilityNodeInfo x = queue.poll();
+                if (x.isVisibleToUser() && (x.isClickable() || x.isEditable())) {
+                    sb.append("• ").append(x.getClassName()).append(" | desc=").append(x.getContentDescription())
+                            .append(" | text=").append(x.getText()).append(" | id=").append(x.getViewIdResourceName())
+                            .append(" | enabled=").append(x.isEnabled()).append('\n');
+                    n++;
+                }
+                for (int i = 0; i < x.getChildCount(); i++) {
+                    AccessibilityNodeInfo ch = x.getChild(i);
+                    if (ch != null) queue.add(ch);
+                }
+            }
+        }
+        Store.setDiagnostics(this, sb.toString());
+        if (p.pressSend || !p.picked) {
+            Toast.makeText(this, getString(R.string.t_autosend_failed, p.label), Toast.LENGTH_LONG).show();
+        }
     }
 
     private static AccessibilityNodeInfo findEditable(AccessibilityNodeInfo root) {
@@ -197,15 +294,47 @@ public class AutoSendService extends AccessibilityService {
         return null;
     }
 
-    private static AccessibilityNodeInfo findSend(AccessibilityNodeInfo root) {
+    private static AccessibilityNodeInfo clickableSelfOrParent(AccessibilityNodeInfo n) {
+        AccessibilityNodeInfo c = n;
+        while (c != null && !c.isClickable()) c = c.getParent();
+        return c;
+    }
+
+    private static String norm(CharSequence cs) {
+        return cs == null ? "" : cs.toString().trim().toLowerCase(Locale.ROOT);
+    }
+
+    private static boolean hasText(AccessibilityNodeInfo root, String[] labels) {
         ArrayDeque<AccessibilityNodeInfo> queue = new ArrayDeque<>();
         queue.add(root);
         while (!queue.isEmpty()) {
             AccessibilityNodeInfo n = queue.poll();
-            if (n.isVisibleToUser() && (isSendLabel(n.getContentDescription()) || isSendLabel(n.getText()))) {
-                AccessibilityNodeInfo c = n;
-                while (c != null && !c.isClickable()) c = c.getParent();
-                if (c != null) return c;
+            if (n.isVisibleToUser()) {
+                String t = norm(n.getText());
+                for (String l : labels) if (t.equals(l)) return true;
+            }
+            for (int i = 0; i < n.getChildCount(); i++) {
+                AccessibilityNodeInfo ch = n.getChild(i);
+                if (ch != null) queue.add(ch);
+            }
+        }
+        return false;
+    }
+
+    /** First visible node whose text or description equals one of the labels. */
+    private static AccessibilityNodeInfo findLabel(AccessibilityNodeInfo root, String[] labels) {
+        ArrayDeque<AccessibilityNodeInfo> queue = new ArrayDeque<>();
+        queue.add(root);
+        while (!queue.isEmpty()) {
+            AccessibilityNodeInfo n = queue.poll();
+            if (n.isVisibleToUser()) {
+                String t = norm(n.getText()), d = norm(n.getContentDescription());
+                for (String l : labels) {
+                    if (t.equals(l) || d.equals(l)) {
+                        AccessibilityNodeInfo c = clickableSelfOrParent(n);
+                        if (c != null) return c;
+                    }
+                }
             }
             for (int i = 0; i < n.getChildCount(); i++) {
                 AccessibilityNodeInfo ch = n.getChild(i);
@@ -215,10 +344,68 @@ public class AutoSendService extends AccessibilityService {
         return null;
     }
 
-    private static boolean isSendLabel(CharSequence cs) {
-        if (cs == null) return false;
-        String s = cs.toString().trim().toLowerCase(Locale.ROOT);
-        for (String l : SEND_LABELS) if (s.equals(l)) return true;
-        return false;
+    /**
+     * Claude's recent chats show "2 hours ago · Project name". The list is newest first,
+     * so the first match is the newest chat in that project.
+     */
+    private static AccessibilityNodeInfo findProjectChat(AccessibilityNodeInfo root, String project) {
+        String want = "· " + project.trim().toLowerCase(Locale.ROOT);
+        ArrayDeque<AccessibilityNodeInfo> queue = new ArrayDeque<>();
+        queue.add(root);
+        while (!queue.isEmpty()) {
+            AccessibilityNodeInfo n = queue.poll();
+            if (n.isVisibleToUser()) {
+                String t = norm(n.getText()), d = norm(n.getContentDescription());
+                if (t.endsWith(want) || d.contains(want)) {
+                    AccessibilityNodeInfo c = clickableSelfOrParent(n);
+                    if (c != null) return c;
+                }
+            }
+            for (int i = 0; i < n.getChildCount(); i++) {
+                AccessibilityNodeInfo ch = n.getChild(i);
+                if (ch != null) queue.add(ch);
+            }
+        }
+        return null;
+    }
+
+    private static AccessibilityNodeInfo findSend(AccessibilityNodeInfo root) {
+        AccessibilityNodeInfo loose = null;
+        ArrayDeque<AccessibilityNodeInfo> queue = new ArrayDeque<>();
+        queue.add(root);
+        while (!queue.isEmpty()) {
+            AccessibilityNodeInfo n = queue.poll();
+            if (n.isVisibleToUser() && !n.isEditable()) {
+                int m = sendMatch(n);
+                if (m > 0) {
+                    AccessibilityNodeInfo c = clickableSelfOrParent(n);
+                    if (c != null) {
+                        if (m == 2) return c;
+                        if (loose == null) loose = c;
+                    }
+                }
+            }
+            for (int i = 0; i < n.getChildCount(); i++) {
+                AccessibilityNodeInfo ch = n.getChild(i);
+                if (ch != null) queue.add(ch);
+            }
+        }
+        return loose;
+    }
+
+    /** 2 = exact Send label, 1 = looser match (description starting with "send", or a view id with "send"), 0 = no. */
+    private static int sendMatch(AccessibilityNodeInfo n) {
+        String d = norm(n.getContentDescription()), t = norm(n.getText());
+        for (String l : SEND_LABELS) if (d.equals(l) || t.equals(l)) return 2;
+        if (d.length() <= 24 && (d.startsWith("send") || d.startsWith("إرسال") || d.startsWith("ارسال"))
+                && !d.contains("feedback") && !d.startsWith("send to")) return 1;
+        String id = n.getViewIdResourceName();
+        if (id != null) {
+            String i = id.toLowerCase(Locale.ROOT);
+            int slash = i.indexOf(":id/");
+            if (slash >= 0) i = i.substring(slash + 4);
+            if ((i.contains("send") || i.contains("submit")) && !i.contains("feedback")) return 1;
+        }
+        return 0;
     }
 }
