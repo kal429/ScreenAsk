@@ -4,6 +4,10 @@ A Circle-to-Search style assistant for Android that sends what is on your screen
 
 by **MHD Eyad Darkachli**
 
+## Download
+
+Get the latest APK from [Releases](https://github.com/kal429/ScreenAsk/releases/latest).
+
 ## What it does
 
 1. Long-press the home button or navigation handle on any screen.
