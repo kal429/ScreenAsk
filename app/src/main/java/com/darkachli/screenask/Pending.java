@@ -22,15 +22,20 @@ final class Pending {
     final int pick;
     final String project;
     final long lifetime;
+    /** Gemini only: its launcher opens a new chat, so open the newest chat in the sidebar first. */
+    final boolean openLatest;
     final long createdAt = SystemClock.elapsedRealtime();
 
     boolean picked;
+    boolean opened;
+    boolean drawerTried;
+    long openStartedAt;
     boolean pasted;
     boolean captioned;
     boolean reported;
 
     private Pending(String pkg, String label, boolean needsPaste, boolean pressSend, String caption,
-                    int pick, String project, long lifetime) {
+                    int pick, String project, long lifetime, boolean openLatest) {
         this.pkg = pkg;
         this.label = label;
         this.needsPaste = needsPaste;
@@ -39,12 +44,19 @@ final class Pending {
         this.pick = pick;
         this.project = project == null ? "" : project.trim();
         this.lifetime = lifetime;
+        this.openLatest = openLatest;
+        this.opened = !openLatest;
         this.picked = pick == 0;
         this.captioned = this.caption.isEmpty();
     }
 
     static void set(AiTarget t, boolean needsPaste, boolean pressSend, String caption, int pick, String project, long lifetime) {
-        current = new Pending(t.pkg, t.label, needsPaste, pressSend, caption, pick, project, lifetime);
+        set(t, needsPaste, pressSend, caption, pick, project, lifetime, false);
+    }
+
+    static void set(AiTarget t, boolean needsPaste, boolean pressSend, String caption, int pick, String project,
+                    long lifetime, boolean openLatest) {
+        current = new Pending(t.pkg, t.label, needsPaste, pressSend, caption, pick, project, lifetime, openLatest);
     }
 
     /** The current send, even if it has just expired (check {@link #expired()}). */
@@ -67,7 +79,7 @@ final class Pending {
     }
 
     boolean done() {
-        return picked && (!needsPaste || pasted) && captioned && !pressSend;
+        return picked && opened && (!needsPaste || pasted) && captioned && !pressSend;
     }
 
     static void clear() {

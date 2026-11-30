@@ -19,6 +19,8 @@ import android.widget.Toast;
 import android.text.format.DateFormat;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Date;
 import java.util.Locale;
 
@@ -200,6 +202,30 @@ public class AutoSendService extends AccessibilityService {
             }
         }
 
+        // 1b. Gemini: its launcher opens a new chat, so open the newest chat in the sidebar.
+        if (!p.opened) {
+            if (p.openStartedAt == 0) p.openStartedAt = p.age();
+            AccessibilityNodeInfo latest = findLatestChat(root);
+            if (latest != null && latest.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                p.opened = true;
+                schedule(1500);
+                return;
+            }
+            if (!p.drawerTried) {
+                AccessibilityNodeInfo menu = findMenuButton(root);
+                if (menu != null && menu.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                    p.drawerTried = true;
+                    schedule(1000);
+                    return;
+                }
+            }
+            if (p.age() - p.openStartedAt < 6000) {
+                schedule(700);
+                return;
+            }
+            p.opened = true; // could not find the list: carry on in the chat that is open
+        }
+
         AccessibilityNodeInfo field = findEditable(root);
 
         // 2. Same chat: paste the copied image into the message box.
@@ -250,7 +276,7 @@ public class AutoSendService extends AccessibilityService {
 
     /** Saves what was on screen when auto-send gave up, so the button can be matched next time. */
     private void report(Pending p, AccessibilityNodeInfo root) {
-        String step = !p.picked ? "choose chat" : (p.needsPaste && !p.pasted) ? "paste" : !p.captioned ? "caption" : "Send";
+        String step = !p.picked ? "choose chat" : !p.opened ? "open latest chat" : (p.needsPaste && !p.pasted) ? "paste" : !p.captioned ? "caption" : "Send";
         StringBuilder sb = new StringBuilder();
         sb.append(p.label).append(" · ").append(step).append(" · ")
                 .append(DateFormat.getTimeFormat(this).format(new Date())).append('\n');
@@ -286,6 +312,56 @@ public class AutoSendService extends AccessibilityService {
         while (!queue.isEmpty()) {
             AccessibilityNodeInfo n = queue.poll();
             if (n.isEditable() && n.isVisibleToUser()) return n;
+            for (int i = 0; i < n.getChildCount(); i++) {
+                AccessibilityNodeInfo ch = n.getChild(i);
+                if (ch != null) queue.add(ch);
+            }
+        }
+        return null;
+    }
+
+    /** Headers above the chat history list in Gemini's sidebar. */
+    private static final String[] HISTORY_HEADERS = {
+            "الكل", "all", "recent", "recents", "chats", "الأخيرة", "المحادثات الأخيرة", "المحادثات", "الأحدث"
+    };
+    private static final String[] MENU_WORDS = {"menu", "drawer", "sidebar", "navigation", "القائمة", "الشريط الجانبي", "التنقل"};
+
+    private static void preorder(AccessibilityNodeInfo n, List<AccessibilityNodeInfo> out) {
+        out.add(n);
+        for (int i = 0; i < n.getChildCount(); i++) {
+            AccessibilityNodeInfo ch = n.getChild(i);
+            if (ch != null) preorder(ch, out);
+        }
+    }
+
+    /** The first chat listed after the history header: the newest chat. */
+    private static AccessibilityNodeInfo findLatestChat(AccessibilityNodeInfo root) {
+        List<AccessibilityNodeInfo> order = new ArrayList<>();
+        preorder(root, order);
+        boolean afterHeader = false;
+        for (AccessibilityNodeInfo n : order) {
+            if (!n.isVisibleToUser()) continue;
+            String t = norm(n.getText());
+            if (!afterHeader) {
+                for (String h : HISTORY_HEADERS) if (t.equals(h)) afterHeader = true;
+                continue;
+            }
+            if (t.isEmpty()) continue;
+            AccessibilityNodeInfo c = clickableSelfOrParent(n);
+            if (c != null && !c.isEditable()) return c;
+        }
+        return null;
+    }
+
+    private static AccessibilityNodeInfo findMenuButton(AccessibilityNodeInfo root) {
+        ArrayDeque<AccessibilityNodeInfo> queue = new ArrayDeque<>();
+        queue.add(root);
+        while (!queue.isEmpty()) {
+            AccessibilityNodeInfo n = queue.poll();
+            if (n.isVisibleToUser() && n.isClickable()) {
+                String d = norm(n.getContentDescription());
+                for (String w : MENU_WORDS) if (d.contains(w)) return n;
+            }
             for (int i = 0; i < n.getChildCount(); i++) {
                 AccessibilityNodeInfo ch = n.getChild(i);
                 if (ch != null) queue.add(ch);
