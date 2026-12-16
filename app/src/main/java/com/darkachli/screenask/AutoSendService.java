@@ -4,14 +4,11 @@ import android.accessibilityservice.AccessibilityButtonController;
 import android.accessibilityservice.AccessibilityService;
 import android.content.Intent;
 import android.graphics.Bitmap;
-import android.graphics.PixelFormat;
 import android.hardware.HardwareBuffer;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Display;
-import android.view.KeyEvent;
-import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.util.Log;
@@ -44,9 +41,6 @@ public class AutoSendService extends AccessibilityService {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable step = this::attempt;
 
-    private WindowManager wm;
-    private OverlayUi overlay;
-    private boolean overlayShown;
 
     private final AccessibilityButtonController.AccessibilityButtonCallback buttonCallback =
             new AccessibilityButtonController.AccessibilityButtonCallback() {
@@ -63,31 +57,42 @@ public class AutoSendService extends AccessibilityService {
     @Override
     protected void onServiceConnected() {
         running = true;
-        wm = getSystemService(WindowManager.class);
+        instance = this;
         getAccessibilityButtonController().registerAccessibilityButtonCallback(buttonCallback);
     }
 
     @Override
     public boolean onUnbind(Intent intent) {
         running = false;
+        instance = null;
         getAccessibilityButtonController().unregisterAccessibilityButtonCallback(buttonCallback);
-        hideOverlay();
         return super.onUnbind(intent);
     }
 
     @Override
     public void onDestroy() {
         running = false;
+        instance = null;
         handler.removeCallbacks(step);
-        hideOverlay();
         super.onDestroy();
     }
 
     // ---------- Trigger ----------
 
+    private static volatile AutoSendService instance;
+
+    /** Called by the Quick Settings tile. Returns false when the service is not running. */
+    static boolean captureFromTile() {
+        AutoSendService s = instance;
+        if (s == null) return false;
+        s.performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE);
+        s.handler.postDelayed(s::capture, 600); // let the panel close first
+        return true;
+    }
+
     private void capture() {
-        if (overlayShown) {
-            hideOverlay();
+        if (CaptureActivity.isShowing()) {
+            CaptureActivity.closeIfShowing();
             return;
         }
         takeScreenshot(Display.DEFAULT_DISPLAY, getMainExecutor(), new TakeScreenshotCallback() {
@@ -97,7 +102,11 @@ public class AutoSendService extends AccessibilityService {
                 Bitmap hw = Bitmap.wrapHardwareBuffer(buffer, result.getColorSpace());
                 Bitmap bmp = hw == null ? null : hw.copy(Bitmap.Config.ARGB_8888, false);
                 buffer.close();
-                showOverlay(bmp);
+                if (bmp == null) return;
+                CaptureActivity.put(bmp);
+                Intent i = new Intent(AutoSendService.this, CaptureActivity.class)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
+                startActivity(i);
             }
 
             @Override
@@ -105,42 +114,6 @@ public class AutoSendService extends AccessibilityService {
                 Toast.makeText(AutoSendService.this, getString(R.string.t_capture_failed, errorCode), Toast.LENGTH_LONG).show();
             }
         });
-    }
-
-    private void showOverlay(Bitmap bmp) {
-        if (overlay == null) {
-            overlay = new OverlayUi(this, this::hideOverlay);
-            overlay.root.setFocusableInTouchMode(true);
-            overlay.root.setOnKeyListener((v, code, e) -> {
-                if (code == KeyEvent.KEYCODE_BACK && e.getAction() == KeyEvent.ACTION_UP) {
-                    hideOverlay();
-                    return true;
-                }
-                return false;
-            });
-        }
-        overlay.refresh();
-        overlay.setBitmap(bmp);
-        if (!overlayShown) {
-            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
-                    WindowManager.LayoutParams.MATCH_PARENT,
-                    WindowManager.LayoutParams.MATCH_PARENT,
-                    WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-                    PixelFormat.TRANSLUCENT);
-            lp.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE;
-            wm.addView(overlay.root, lp);
-            overlayShown = true;
-            overlay.root.requestFocus();
-        }
-    }
-
-    private void hideOverlay() {
-        if (overlayShown && overlay != null) {
-            wm.removeViewImmediate(overlay.root);
-            overlay.clear();
-        }
-        overlayShown = false;
     }
 
     // ---------- Auto-send ----------

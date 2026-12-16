@@ -46,6 +46,30 @@ final class Dispatcher {
         return f;
     }
 
+    /**
+     * In pop-up mode, opens the AI app as a floating window on the right side of the screen.
+     * Uses freeform windowing (Samsung pop-up view); devices without it just open full screen.
+     */
+    static android.os.Bundle launchOptions(Context c) {
+        if (!Store.popup(c)) return null;
+        android.util.DisplayMetrics dm = c.getResources().getDisplayMetrics();
+        int w = dm.widthPixels, h = dm.heightPixels;
+        boolean landscape = w > h;
+        int pw = Math.round(w * (landscape ? 0.42f : 0.85f));
+        int ph = Math.round(h * (landscape ? 0.86f : 0.6f));
+        int margin = Math.round(16 * dm.density);
+        int left = landscape ? w - pw - margin : (w - pw) / 2;
+        int top = landscape ? (h - ph) / 2 : h - ph - margin * 4;
+        android.app.ActivityOptions o = android.app.ActivityOptions.makeBasic();
+        o.setLaunchBounds(new android.graphics.Rect(left, top, left + pw, top + ph));
+        try {
+            // WINDOWING_MODE_FREEFORM = 5. Not public, so it may be refused on some devices.
+            android.app.ActivityOptions.class.getMethod("setLaunchWindowingMode", int.class).invoke(o, 5);
+        } catch (Throwable ignored) {
+        }
+        return o.toBundle();
+    }
+
     static int send(Context c, AiTarget t, Uri image, boolean forceNewChat, String caption) {
         boolean service = AutoSendService.isRunning();
         boolean auto = Store.autoSend(c) && service;
@@ -63,7 +87,7 @@ final class Dispatcher {
             if (!text.isEmpty()) share.putExtra(Intent.EXTRA_TEXT, text);
             share.setClipData(clip);
             try {
-                c.startActivity(share);
+                c.startActivity(share, launchOptions(c));
             } catch (ActivityNotFoundException e) {
                 return APP_MISSING;
             }
@@ -90,7 +114,7 @@ final class Dispatcher {
         ClipboardManager cm = c.getSystemService(ClipboardManager.class);
         if (cm != null) cm.setPrimaryClip(clip);
         launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        c.startActivity(launch);
+        c.startActivity(launch, launchOptions(c));
         boolean openLatest = service && t == AiTarget.GEMINI;
         if (auto) {
             Pending.set(t, true, true, text, 0, "", Pending.LIFETIME_MS, openLatest);

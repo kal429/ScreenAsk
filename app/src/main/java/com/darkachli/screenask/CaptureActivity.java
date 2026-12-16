@@ -1,0 +1,77 @@
+package com.darkachli.screenask;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.os.Bundle;
+import android.view.HapticFeedbackConstants;
+
+/**
+ * The ScreenAsk screen (screenshot, selection box, AI buttons) as a normal, transparent activity.
+ * A real activity handles the keyboard properly; the older system overlay window could freeze
+ * touch input when the keyboard opened.
+ */
+public class CaptureActivity extends Activity {
+
+    private static volatile Bitmap pending;
+    private static volatile CaptureActivity current;
+
+    private OverlayUi ui;
+
+    /** Hands over the screenshot to show next. */
+    static void put(Bitmap b) {
+        pending = b;
+    }
+
+    static boolean isShowing() {
+        return current != null;
+    }
+
+    static void closeIfShowing() {
+        CaptureActivity a = current;
+        if (a != null) a.finish();
+    }
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        ui = new OverlayUi(this, this::finish);
+        setContentView(ui.root);
+        load();
+        ui.root.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        load();
+    }
+
+    private void load() {
+        Bitmap b = pending;
+        pending = null;
+        ui.refresh();
+        if (b != null) ui.setBitmap(b);
+        else finish();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        current = this;
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (current == this) current = null;
+        // Leaving the screen (Home, another app) closes it, like Google's version.
+        if (!isChangingConfigurations()) finish();
+    }
+
+    @Override
+    public void finish() {
+        super.finish();
+        overridePendingTransition(0, 0);
+    }
+}

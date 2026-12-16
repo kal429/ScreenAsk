@@ -4,12 +4,12 @@
     <string name="author">by MHD Eyad Darkachli</string>
 
     <string name="how_title">How to use</string>
-    <string name="how_desc">On any screen, tap the floating ScreenAsk button. Draw a circle around a part of the screen if you want only that part, then tap Claude, Gemini or ChatGPT. Without a circle, the whole screen is sent. You can type a message to go with the image.\n\nThe first send to an app starts a new chat. Later sends go to that same chat for 24 hours, then a new chat starts.</string>
+    <string name="how_desc">Swipe up from the bottom of the screen with two fingers (or tap the floating button, or use the Quick Settings tile). Drag a box around the part you want, then resize it from its corners or move it. Without a box, the whole screen is sent. Then tap Claude, Gemini or ChatGPT. You can type a message to go with the image.\n\nThe first send to an app starts a new chat. Later sends go to that same chat for 24 hours, then a new chat starts.</string>
 
     <string name="setup_title">Setup</string>
     <string name="step_a11y">1. Turn on ScreenAsk in Accessibility</string>
     <string name="step_a11y_desc">Settings › Accessibility › Installed apps › ScreenAsk › On. This adds the floating button and allows auto-send. If the switch is greyed out: open App info, tap ⋮ at the top, choose “Allow restricted settings”, then try again.</string>
-    <string name="step_shortcut">Tip: in the same ScreenAsk page you can choose how to open it: the floating button, or a shortcut such as pressing the side key and volume up together.</string>
+    <string name="step_shortcut">How to open ScreenAsk: tap the button below, open “ScreenAsk shortcut”, and choose “Swipe up with 2 fingers” (gesture navigation), the floating button, or holding both volume keys. You can also add the ScreenAsk tile to Quick Settings.</string>
     <string name="btn_open_a11y">Open accessibility</string>
     <string name="btn_app_info">App info</string>
 
@@ -34,8 +34,8 @@
     <string name="lang_ar">العربية</string>
 
     <string name="s_loading">Capturing the screen…</string>
-    <string name="s_hint">Draw a circle to send part of the screen, or tap an app to send all of it.</string>
-    <string name="s_hint_selected">Area selected. Tap an app.</string>
+    <string name="s_hint">Drag a box around part of the screen, or tap an app to send all of it.</string>
+    <string name="s_hint_selected">Area selected. Drag the corners to resize it, or tap an app.</string>
     <string name="s_same_chat">same chat</string>
     <string name="s_next_new">new chat</string>
     <string name="s_new_chat">Start a new chat</string>
@@ -77,4 +77,7 @@
     <string name="t_autosend_failed">Auto-send could not finish in %1$s. See Settings › Auto-send check.</string>
 
     <string name="s_caption_hint">Add a message (optional)</string>
+    <string name="btn_open_shortcut">Choose how to open</string>
+    <string name="popup">Open the AI in a pop-up window</string>
+    <string name="popup_hint">The AI app opens as a floating window over what you were doing, instead of full screen. Works on devices with pop-up view (such as Samsung Galaxy).</string>
 </resources>

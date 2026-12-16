@@ -34,6 +34,7 @@ public class MainActivity extends Activity {
     private TextView a11yStatus;
     private TextView assistStatus;
     private Switch autoSwitch;
+    private Switch popupSwitch;
     private Switch keepSwitch;
     private RadioGroup claudeGroup;
     private EditText projectName;
@@ -115,6 +116,7 @@ public class MainActivity extends Activity {
                 button(R.string.btn_app_info, v -> open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                         Uri.fromParts("package", getPackageName(), null))))));
         root.addView(text(getString(R.string.step_shortcut), 14, false));
+        root.addView(button(R.string.btn_open_shortcut, v -> openShortcutSettings()));
 
         // Step 2 (optional): home long-press as assistant
         root.addView(text(getString(R.string.step_assistant), 15, true));
@@ -130,6 +132,14 @@ public class MainActivity extends Activity {
         autoSwitch.setOnCheckedChangeListener((b, on) -> Store.setAutoSend(this, on));
         root.addView(autoSwitch);
         root.addView(text(getString(R.string.auto_send_hint), 14, false));
+
+        popupSwitch = new Switch(this);
+        popupSwitch.setText(R.string.popup);
+        popupSwitch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        popupSwitch.setPadding(0, dp(16), 0, dp(4));
+        popupSwitch.setOnCheckedChangeListener((b, on) -> Store.setPopup(this, on));
+        root.addView(popupSwitch);
+        root.addView(text(getString(R.string.popup_hint), 14, false));
 
         root.addView(header(R.string.chats_title));
         keepSwitch = new Switch(this);
@@ -203,6 +213,7 @@ public class MainActivity extends Activity {
         a11yStatus.setText(isAccessibilityOn() ? R.string.status_ok : R.string.status_no);
         assistStatus.setText(isAssistant() ? R.string.status_ok : R.string.status_no);
         autoSwitch.setChecked(Store.autoSend(this));
+        popupSwitch.setChecked(Store.popup(this));
         keepSwitch.setChecked(Store.keepSameChat(this));
         int mode = Store.claudeMode(this);
         for (int i = 0; i < claudeGroup.getChildCount(); i++) {
@@ -269,6 +280,17 @@ public class MainActivity extends Activity {
         String all = enabled.toLowerCase(Locale.ROOT);
         return all.contains(cn.flattenToString().toLowerCase(Locale.ROOT))
                 || all.contains(cn.flattenToShortString().toLowerCase(Locale.ROOT));
+    }
+
+    /** The system page for ScreenAsk's shortcut (gesture, floating button or volume keys). */
+    private void openShortcutSettings() {
+        if (Build.VERSION.SDK_INT >= 31) {
+            Intent i = new Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS")
+                    .putExtra(Intent.EXTRA_COMPONENT_NAME,
+                            new ComponentName(this, AutoSendService.class).flattenToString());
+            if (open(i)) return;
+        }
+        open(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
     }
 
     private void openDefaultApps() {

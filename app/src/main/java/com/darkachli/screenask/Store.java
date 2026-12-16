@@ -23,6 +23,7 @@ public final class Store {
     private static final String KEY_CLAUDE_MODE = "claude_mode";
     private static final String KEY_CLAUDE_PROJECT = "claude_project";
     private static final String KEY_DIAG = "autosend_diag";
+    private static final String KEY_POPUP = "popup_window";
 
     private Store() {
     }
@@ -62,6 +63,15 @@ public final class Store {
 
     public static void setClaudeProject(Context c, String name) {
         prefs(c).edit().putString(KEY_CLAUDE_PROJECT, name == null ? "" : name.trim()).apply();
+    }
+
+    /** Open the AI app in a floating (pop-up) window instead of full screen. */
+    public static boolean popup(Context c) {
+        return prefs(c).getBoolean(KEY_POPUP, false);
+    }
+
+    public static void setPopup(Context c, boolean on) {
+        prefs(c).edit().putBoolean(KEY_POPUP, on).apply();
     }
 
     /** What the auto-send saw the last time it could not finish (to help fix it). */
