@@ -37,6 +37,20 @@ public class CaptureActivity extends Activity {
         super.onCreate(state);
         ui = new OverlayUi(this, this::finish);
         setContentView(ui.root);
+        // Android 15+ draws apps edge to edge: make room for the status bar, navigation bar and keyboard.
+        ui.root.setOnApplyWindowInsetsListener((v, insets) -> {
+            int l, t, r, b;
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets in = insets.getInsets(android.view.WindowInsets.Type.systemBars()
+                        | android.view.WindowInsets.Type.ime() | android.view.WindowInsets.Type.displayCutout());
+                l = in.left; t = in.top; r = in.right; b = in.bottom;
+            } else {
+                l = insets.getSystemWindowInsetLeft(); t = insets.getSystemWindowInsetTop();
+                r = insets.getSystemWindowInsetRight(); b = insets.getSystemWindowInsetBottom();
+            }
+            v.setPadding(l, t, r, b);
+            return insets;
+        });
         load();
         ui.root.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
     }

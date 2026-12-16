@@ -84,8 +84,18 @@ public class DrawView extends View {
 
     @Override
     protected void onSizeChanged(int w, int h, int ow, int oh) {
+        // Keep the box on the same part of the screenshot when the view resizes (e.g. keyboard opens).
+        RectF keep = null;
+        if (hasBox && bitmap != null) {
+            keep = new RectF(box);
+            toBitmap.mapRect(keep);
+        }
         updateMatrix();
-        if (hasBox) clearSelection();
+        if (keep != null) {
+            toView.mapRect(keep);
+            box.set(keep);
+            invalidate();
+        }
     }
 
     private void updateMatrix() {
