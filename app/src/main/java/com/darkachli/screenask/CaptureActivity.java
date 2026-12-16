@@ -18,6 +18,22 @@ public class CaptureActivity extends Activity {
 
     private OverlayUi ui;
 
+    /**
+     * With pop-up mode on, an AI pop-up window may be open; pop-ups stay above full-screen apps,
+     * so ScreenAsk opens as a window covering the whole screen to stay on top of it.
+     */
+    static Bundle launchOptions(android.content.Context c) {
+        if (!Store.popup(c)) return null;
+        android.util.DisplayMetrics dm = c.getResources().getDisplayMetrics();
+        android.app.ActivityOptions o = android.app.ActivityOptions.makeBasic();
+        o.setLaunchBounds(new android.graphics.Rect(0, 0, dm.widthPixels, dm.heightPixels));
+        try {
+            android.app.ActivityOptions.class.getMethod("setLaunchWindowingMode", int.class).invoke(o, 5);
+        } catch (Throwable ignored) {
+        }
+        return o.toBundle();
+    }
+
     /** Hands over the screenshot to show next. */
     static void put(Bitmap b) {
         pending = b;

@@ -12,6 +12,7 @@ import android.view.Display;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.util.Log;
+import android.accessibilityservice.AccessibilityService.SoftKeyboardController;
 import android.widget.Toast;
 
 import android.text.format.DateFormat;
@@ -81,6 +82,13 @@ public class AutoSendService extends AccessibilityService {
 
     private static volatile AutoSendService instance;
 
+    /** Closes the keyboard that opened when the image was pasted. */
+    private void hideKeyboard() {
+        SoftKeyboardController k = getSoftKeyboardController();
+        k.setShowMode(SHOW_MODE_HIDDEN);
+        handler.postDelayed(() -> k.setShowMode(SHOW_MODE_AUTO), 400);
+    }
+
     /** Called by the Quick Settings tile. Returns false when the service is not running. */
     static boolean captureFromTile() {
         AutoSendService s = instance;
@@ -106,7 +114,7 @@ public class AutoSendService extends AccessibilityService {
                 CaptureActivity.put(bmp);
                 Intent i = new Intent(AutoSendService.this, CaptureActivity.class)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
-                startActivity(i);
+                startActivity(i, CaptureActivity.launchOptions(AutoSendService.this));
             }
 
             @Override
@@ -252,6 +260,7 @@ public class AutoSendService extends AccessibilityService {
         if (p.sendTries > 0 && (send == null || !hasAttachment(root))) {
             // The Send button is gone (the app is answering) or the box is empty: the message went out.
             Log.d(TAG, "sent after " + p.sendTries + " tries");
+            if (p.needsPaste) hideKeyboard();
             Pending.clear();
             return;
         }
@@ -356,9 +365,17 @@ public class AutoSendService extends AccessibilityService {
         queue.add(root);
         while (!queue.isEmpty()) {
             AccessibilityNodeInfo n = queue.poll();
-            if (n.isVisibleToUser() && n.isClickable()) {
+            if (n.isVisibleToUser()) {
                 String d = norm(n.getContentDescription());
-                for (String w : MENU_WORDS) if (d.contains(w)) return n;
+                boolean closing = d.contains("close") || d.contains("إغلاق") || d.contains("اغلاق");
+                if (!closing) {
+                    for (String w : MENU_WORDS) {
+                        if (d.contains(w)) {
+                            AccessibilityNodeInfo c = clickableSelfOrParent(n);
+                            if (c != null) return c;
+                        }
+                    }
+                }
             }
             for (int i = 0; i < n.getChildCount(); i++) {
                 AccessibilityNodeInfo ch = n.getChild(i);
