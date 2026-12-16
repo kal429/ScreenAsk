@@ -284,13 +284,15 @@ public class MainActivity extends Activity {
 
     /** The system page for ScreenAsk's shortcut (gesture, floating button or volume keys). */
     private void openShortcutSettings() {
-        if (Build.VERSION.SDK_INT >= 31) {
-            Intent i = new Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS")
-                    .putExtra(Intent.EXTRA_COMPONENT_NAME,
-                            new ComponentName(this, AutoSendService.class).flattenToString());
-            if (open(i)) return;
-        }
-        open(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+        // The page for one service needs a system permission, so open Accessibility settings,
+        // highlighting ScreenAsk where the device supports it.
+        Bundle args = new Bundle();
+        String key = new ComponentName(this, AutoSendService.class).flattenToString();
+        args.putString(":settings:fragment_args_key", key);
+        Intent i = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                .putExtra(":settings:fragment_args_key", key)
+                .putExtra(":settings:show_fragment_args", args);
+        open(i);
     }
 
     private void openDefaultApps() {
@@ -304,7 +306,7 @@ public class MainActivity extends Activity {
         try {
             startActivity(i);
             return true;
-        } catch (ActivityNotFoundException e) {
+        } catch (ActivityNotFoundException | SecurityException e) {
             return false;
         }
     }

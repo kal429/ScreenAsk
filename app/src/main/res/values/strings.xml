@@ -9,7 +9,7 @@
     <string name="setup_title">Setup</string>
     <string name="step_a11y">1. Turn on ScreenAsk in Accessibility</string>
     <string name="step_a11y_desc">Settings › Accessibility › Installed apps › ScreenAsk › On. This adds the floating button and allows auto-send. If the switch is greyed out: open App info, tap ⋮ at the top, choose “Allow restricted settings”, then try again.</string>
-    <string name="step_shortcut">How to open ScreenAsk: tap the button below, open “ScreenAsk shortcut”, and choose “Swipe up with 2 fingers” (gesture navigation), the floating button, or holding both volume keys. You can also add the ScreenAsk tile to Quick Settings.</string>
+    <string name="step_shortcut">How to open ScreenAsk: tap the button below, then Installed apps › ScreenAsk › “ScreenAsk shortcut”, and choose “Swipe up with 2 fingers” (gesture navigation), the floating button, or holding both volume keys. You can also add the ScreenAsk tile to Quick Settings.</string>
     <string name="btn_open_a11y">Open accessibility</string>
     <string name="btn_app_info">App info</string>
 
