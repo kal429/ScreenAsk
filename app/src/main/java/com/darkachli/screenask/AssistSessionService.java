@@ -53,7 +53,22 @@ public class AssistSessionService extends VoiceInteractionSessionService {
         public void onHandleScreenshot(Bitmap screenshot) {
             main.removeCallbacks(noScreenshot);
             gotScreenshot = true;
-            if (ui != null) ui.setBitmap(screenshot);
+            if (screenshot == null) {
+                if (ui != null) ui.setBitmap(null);
+                return;
+            }
+            // Show it in the same screen as the other triggers: a real activity handles the keyboard properly.
+            Bitmap copy = screenshot.getConfig() == Bitmap.Config.HARDWARE
+                    ? screenshot.copy(Bitmap.Config.ARGB_8888, false) : screenshot;
+            CaptureActivity.put(copy);
+            android.content.Intent i = new android.content.Intent(getContext(), CaptureActivity.class)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION);
+            try {
+                startAssistantActivity(i);
+            } catch (RuntimeException e) {
+                getContext().startActivity(i);
+            }
+            hide();
         }
 
         @Override
