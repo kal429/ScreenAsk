@@ -9,13 +9,24 @@ public enum AiTarget {
     public final String key;
     public final String label;
     public final String pkg;
+    /** Packages whose windows show this AI's chat (Gemini's chat runs inside the Google app). */
+    public final String[] uiPkgs;
     private final String[] hosts;
 
     AiTarget(String key, String label, String pkg, String[] hosts) {
         this.key = key;
         this.label = label;
         this.pkg = pkg;
+        this.uiPkgs = key.equals("gemini")
+                ? new String[]{pkg, "com.google.android.googlequicksearchbox"}
+                : new String[]{pkg};
         this.hosts = hosts;
+    }
+
+    public boolean ownsPackage(CharSequence p) {
+        if (p == null) return false;
+        for (String u : uiPkgs) if (u.contentEquals(p)) return true;
+        return false;
     }
 
     public static AiTarget fromKey(String key) {

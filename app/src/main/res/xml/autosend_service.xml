@@ -7,5 +7,5 @@
     android:canTakeScreenshot="true"
     android:description="@string/a11y_desc"
     android:notificationTimeout="200"
-    android:packageNames="com.anthropic.claude,com.google.android.apps.bard,com.openai.chatgpt"
+    android:packageNames="com.anthropic.claude,com.google.android.apps.bard,com.google.android.googlequicksearchbox,com.openai.chatgpt"
     android:settingsActivity="com.darkachli.screenask.MainActivity" />

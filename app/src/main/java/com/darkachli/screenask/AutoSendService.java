@@ -153,7 +153,7 @@ public class AutoSendService extends AccessibilityService {
     public void onAccessibilityEvent(AccessibilityEvent event) {
         Pending p = Pending.get();
         if (p == null || event.getPackageName() == null) return;
-        if (!p.pkg.contentEquals(event.getPackageName())) return;
+        if (!p.ownsPackage(event.getPackageName())) return;
         Log.v(TAG, "event " + AccessibilityEvent.eventTypeToString(event.getEventType()));
         schedule(350);
     }
@@ -173,7 +173,7 @@ public class AutoSendService extends AccessibilityService {
         Pending p = Pending.peek();
         if (p == null) return;
         AccessibilityNodeInfo root = getRootInActiveWindow();
-        boolean inApp = root != null && root.getPackageName() != null && p.pkg.contentEquals(root.getPackageName());
+        boolean inApp = root != null && p.ownsPackage(root.getPackageName());
         Log.d(TAG, "attempt age=" + p.age() + " root=" + (root == null ? "null" : root.getPackageName())
                 + " picked=" + p.picked + " opened=" + p.opened + " pasted=" + p.pasted
                 + " captioned=" + p.captioned + " pressSend=" + p.pressSend);
@@ -348,6 +348,10 @@ public class AutoSendService extends AccessibilityService {
     private static AccessibilityNodeInfo findLatestChat(AccessibilityNodeInfo root) {
         List<AccessibilityNodeInfo> order = new ArrayList<>();
         preorder(root, order);
+        for (AccessibilityNodeInfo n : order) {
+            String id = n.getViewIdResourceName();
+            if (id != null && id.endsWith("/thread_item") && n.isVisibleToUser() && n.isClickable()) return n;
+        }
         boolean afterHeader = false;
         for (AccessibilityNodeInfo n : order) {
             if (!n.isVisibleToUser()) continue;

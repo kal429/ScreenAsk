@@ -14,6 +14,7 @@ final class Pending {
     private static volatile Pending current;
 
     final String pkg;
+    final AiTarget target;
     final String label;
     final boolean needsPaste;
     final boolean pressSend;
@@ -34,8 +35,9 @@ final class Pending {
     boolean captioned;
     boolean reported;
 
-    private Pending(String pkg, String label, boolean needsPaste, boolean pressSend, String caption,
+    private Pending(AiTarget target, String pkg, String label, boolean needsPaste, boolean pressSend, String caption,
                     int pick, String project, long lifetime, boolean openLatest) {
+        this.target = target;
         this.pkg = pkg;
         this.label = label;
         this.needsPaste = needsPaste;
@@ -56,7 +58,7 @@ final class Pending {
 
     static void set(AiTarget t, boolean needsPaste, boolean pressSend, String caption, int pick, String project,
                     long lifetime, boolean openLatest) {
-        current = new Pending(t.pkg, t.label, needsPaste, pressSend, caption, pick, project, lifetime, openLatest);
+        current = new Pending(t, t.pkg, t.label, needsPaste, pressSend, caption, pick, project, lifetime, openLatest);
     }
 
     /** The current send, even if it has just expired (check {@link #expired()}). */
@@ -80,6 +82,10 @@ final class Pending {
 
     boolean done() {
         return picked && opened && (!needsPaste || pasted) && captioned && !pressSend;
+    }
+
+    boolean ownsPackage(CharSequence p) {
+        return target.ownsPackage(p);
     }
 
     static void clear() {
