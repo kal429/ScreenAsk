@@ -2,9 +2,10 @@ package com.darkachli.screenask;
 
 /** The AI apps ScreenAsk can send to. */
 public enum AiTarget {
-    CLAUDE("claude", "Claude", "com.anthropic.claude", new String[]{"claude.ai"}),
-    GEMINI("gemini", "Gemini", "com.google.android.apps.bard", new String[]{"gemini.google.com", "g.co/gemini"}),
-    CHATGPT("chatgpt", "ChatGPT", "com.openai.chatgpt", new String[]{"chatgpt.com", "chat.openai.com"});
+    // Brand-like colors: Claude orange, Gemini blue, ChatGPT green.
+    CLAUDE("claude", "Claude", "com.anthropic.claude", new String[]{"claude.ai"}, 0xFFD97757),
+    GEMINI("gemini", "Gemini", "com.google.android.apps.bard", new String[]{"gemini.google.com", "g.co/gemini"}, 0xFF4285F4),
+    CHATGPT("chatgpt", "ChatGPT", "com.openai.chatgpt", new String[]{"chatgpt.com", "chat.openai.com"}, 0xFF10A37F);
 
     public final String key;
     public final String label;
@@ -13,7 +14,10 @@ public enum AiTarget {
     public final String[] uiPkgs;
     private final String[] hosts;
 
-    AiTarget(String key, String label, String pkg, String[] hosts) {
+    public final int color;
+
+    AiTarget(String key, String label, String pkg, String[] hosts, int color) {
+        this.color = color;
         this.key = key;
         this.label = label;
         this.pkg = pkg;

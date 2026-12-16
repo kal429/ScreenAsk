@@ -273,11 +273,15 @@ final class QuickHandle {
                 float vy = (float) (in[1] * Math.cos(a) + perp[1] * Math.sin(a));
                 float x = ax + vx * radius, y = ay + vy * radius;
                 boolean on = i == selected;
-                float r = on ? px(48) : px(40);
-                circle.setColor(on ? Color.WHITE : 0xE6202020);
+                float r = on ? px(52) : px(40);
+                int col = targets.get(i).color;
+                // Selected: full brand color with a white ring; others: slightly faded.
+                circle.setColor(on ? col : (col & 0x00FFFFFF) | 0xB3000000);
                 c.drawCircle(x, y, r, circle);
+                ring.setStrokeWidth(on ? px(4) : px(1.5f));
+                ring.setColor(on ? Color.WHITE : 0x80FFFFFF);
                 c.drawCircle(x, y, r, ring);
-                text.setColor(on ? Color.BLACK : Color.WHITE);
+                text.setColor(Color.WHITE);
                 c.drawText(targets.get(i).label, x, y + px(5), text);
             }
         }

@@ -135,6 +135,8 @@ final class OverlayUi {
             String sub = ctx.getString(Store.sessionActive(ctx, t) ? R.string.s_same_chat : R.string.s_next_new);
             b.setText(t.label + "\n" + sub);
             b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+            b.setTextColor(Color.WHITE);
+            b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(t.color));
             b.setOnClickListener(v -> send(t));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(72), 1f);
             lp.setMarginEnd(dp(8));

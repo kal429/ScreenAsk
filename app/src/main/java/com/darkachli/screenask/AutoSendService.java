@@ -85,11 +85,36 @@ public class AutoSendService extends AccessibilityService {
 
     private static volatile AutoSendService instance;
 
-    /** Closes the keyboard that opened when the image was pasted. */
-    private void hideKeyboard() {
-        SoftKeyboardController k = getSoftKeyboardController();
-        k.setShowMode(SHOW_MODE_HIDDEN);
-        handler.postDelayed(() -> k.setShowMode(SHOW_MODE_AUTO), 400);
+    private final Runnable keyboardBack = () -> getSoftKeyboardController().setShowMode(SHOW_MODE_AUTO);
+
+    /**
+     * While auto-send works in the AI app, the keyboard stays closed: pasting focuses the message box,
+     * and Claude focuses it again after sending, which would pop the keyboard up.
+     */
+    private void keyboardOff() {
+        handler.removeCallbacks(keyboardBack);
+        getSoftKeyboardController().setShowMode(SHOW_MODE_HIDDEN);
+        // Safety net: never leave the keyboard off if a send ends without us noticing.
+        handler.postDelayed(keyboardBack, Pending.ASK_LIFETIME_MS + 5000);
+    }
+
+    /** Called right when an auto-send starts, before the AI app opens, so its keyboard never appears. */
+    static void beginAutoSend() {
+        AutoSendService s = instance;
+        Pending p = Pending.get();
+        if (s == null || p == null || !p.pressSend) return;
+        p.keyboardOff = true;
+        s.keyboardOff();
+    }
+
+    /** Ends the current send; the keyboard is allowed again a moment later, once the app has settled. */
+    private void finishPending(Pending p, AccessibilityNodeInfo field) {
+        Pending.clear();
+        if (p != null && p.keyboardOff) {
+            if (field != null) field.performAction(AccessibilityNodeInfo.ACTION_CLEAR_FOCUS);
+            handler.removeCallbacks(keyboardBack);
+            handler.postDelayed(keyboardBack, 3000);
+        }
     }
 
     /** Called by the Quick Settings tile. Returns false when the service is not running. */
@@ -256,12 +281,16 @@ public class AutoSendService extends AccessibilityService {
                 p.reported = true;
                 report(p, inApp ? root : null);
             }
-            Pending.clear();
+            finishPending(p, null);
             return;
         }
         if (!inApp) {
             schedule(700);
             return;
+        }
+        if (p.pressSend && !p.keyboardOff) {
+            p.keyboardOff = true;
+            keyboardOff();
         }
 
         // 1. Claude's "Send to" sheet: tap New session, or the newest chat in the chosen project.
@@ -342,7 +371,7 @@ public class AutoSendService extends AccessibilityService {
         }
 
         if (!p.pressSend) {
-            Pending.clear();
+            finishPending(p, field);
             return;
         }
 
@@ -353,15 +382,14 @@ public class AutoSendService extends AccessibilityService {
         if (p.sendTries > 0 && (send == null || !hasAttachment(root))) {
             // The Send button is gone (the app is answering) or the box is empty: the message went out.
             Log.d(TAG, "sent after " + p.sendTries + " tries");
-            if (p.needsPaste) hideKeyboard();
-            Pending.clear();
+            finishPending(p, field);
             return;
         }
         if (send != null && send.isEnabled() && send.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
             p.sendTries++;
             Log.d(TAG, "send clicked, try " + p.sendTries);
             if (p.sendTries >= 8 || !hasAttachment(root) && p.sendTries > 1) {
-                Pending.clear();
+                finishPending(p, field);
                 return;
             }
             schedule(1500); // check that it went out; press again if the image is still in the box

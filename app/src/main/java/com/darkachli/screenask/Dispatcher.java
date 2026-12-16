@@ -104,6 +104,7 @@ final class Dispatcher {
             }
             if (service && (auto || !text.isEmpty() || pick != 0)) {
                 Pending.set(t, false, auto, text, pick, Store.claudeProject(c), life);
+                AutoSendService.beginAutoSend();
             }
             return NEW_CHAT;
         }
@@ -118,6 +119,7 @@ final class Dispatcher {
         boolean openLatest = service && t == AiTarget.GEMINI;
         if (auto) {
             Pending.set(t, true, true, text, 0, "", Pending.LIFETIME_MS, openLatest);
+            AutoSendService.beginAutoSend();
             return SAME_AUTO;
         }
         if (service && (!text.isEmpty() || openLatest)) {

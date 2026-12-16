@@ -33,6 +33,7 @@ final class Pending {
     long openStartedAt;
     boolean pasted;
     int sendTries;
+    boolean keyboardOff;
     boolean captioned;
     boolean reported;
 
