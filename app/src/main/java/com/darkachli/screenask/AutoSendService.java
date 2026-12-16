@@ -249,8 +249,8 @@ public class AutoSendService extends AccessibilityService {
         AccessibilityNodeInfo send = field == null ? null : findSend(root); // only on a chat screen
         Log.d(TAG, "send field=" + (field != null) + " button=" + (send == null ? "none"
                 : send.getContentDescription() + "/" + send.getViewIdResourceName() + " enabled=" + send.isEnabled()));
-        if (p.sendTries > 0 && !hasAttachment(root)) {
-            // The box is empty again: the message went out.
+        if (p.sendTries > 0 && (send == null || !hasAttachment(root))) {
+            // The Send button is gone (the app is answering) or the box is empty: the message went out.
             Log.d(TAG, "sent after " + p.sendTries + " tries");
             Pending.clear();
             return;
