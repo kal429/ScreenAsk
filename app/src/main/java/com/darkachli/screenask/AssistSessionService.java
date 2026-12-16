@@ -63,8 +63,10 @@ public class AssistSessionService extends VoiceInteractionSessionService {
             CaptureActivity.put(copy);
             android.content.Intent i = new android.content.Intent(getContext(), CaptureActivity.class)
                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION);
+            Bundle opts = CaptureActivity.launchOptions(getContext());
             try {
-                startAssistantActivity(i);
+                if (opts != null) getContext().startActivity(i, opts); // stay above an open AI pop-up
+                else startAssistantActivity(i);
             } catch (RuntimeException e) {
                 getContext().startActivity(i);
             }
