@@ -59,6 +59,7 @@ public class AutoSendService extends AccessibilityService {
     protected void onServiceConnected() {
         running = true;
         instance = this;
+        getSoftKeyboardController().setShowMode(SHOW_MODE_AUTO); // never start with the keyboard blocked
         getAccessibilityButtonController().registerAccessibilityButtonCallback(buttonCallback);
         startHandle();
     }
@@ -195,6 +196,8 @@ public class AutoSendService extends AccessibilityService {
 
     private QuickHandle quick;
 
+    private boolean lastIme;
+
     private final Runnable keyboardWatch = new Runnable() {
         @Override
         public void run() {
@@ -204,12 +207,23 @@ public class AutoSendService extends AccessibilityService {
             if (quick.isBottom()) {
                 for (android.view.accessibility.AccessibilityWindowInfo w : getWindows()) {
                     if (w.getType() == android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD) {
-                        ime = true;
-                        break;
+                        // The keyboard window can exist while hidden (e.g. a minimized pop-up keeps focus),
+                        // so only count it when its keys are actually on screen.
+                        AccessibilityNodeInfo r = w.getRoot();
+                        android.graphics.Rect b = new android.graphics.Rect();
+                        if (r != null) r.getBoundsInScreen(b);
+                        if (r != null && r.isVisibleToUser() && b.height() > 0 && r.getChildCount() > 0) {
+                            ime = true;
+                            break;
+                        }
                     }
                 }
             }
             quick.setVisible(!ime && !CaptureActivity.isShowing());
+            if (ime != lastIme) {
+                lastIme = ime;
+                Log.d(TAG, "keyboard on screen=" + ime);
+            }
             handler.postDelayed(this, 800);
         }
     };
