@@ -50,6 +50,8 @@ final class Dispatcher {
         boolean service = AutoSendService.isRunning();
         boolean auto = Store.autoSend(c) && service;
         String text = caption == null ? "" : caption.trim();
+        android.util.Log.d("ScreenAsk", "send " + t.key + " service=" + service + " auto=" + auto
+                + " force=" + forceNewChat + " session=" + Store.sessionActive(c, t));
         ClipData clip = ClipData.newUri(c.getContentResolver(), "Screenshot", image);
 
         if (forceNewChat || !Store.sessionActive(c, t)) {

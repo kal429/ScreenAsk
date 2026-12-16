@@ -14,6 +14,7 @@ import android.view.KeyEvent;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.util.Log;
 import android.widget.Toast;
 
 import android.text.format.DateFormat;
@@ -153,6 +154,7 @@ public class AutoSendService extends AccessibilityService {
         Pending p = Pending.get();
         if (p == null || event.getPackageName() == null) return;
         if (!p.pkg.contentEquals(event.getPackageName())) return;
+        Log.v(TAG, "event " + AccessibilityEvent.eventTypeToString(event.getEventType()));
         schedule(350);
     }
 
@@ -165,11 +167,16 @@ public class AutoSendService extends AccessibilityService {
         handler.postDelayed(step, delay);
     }
 
+    static final String TAG = "ScreenAsk";
+
     private void attempt() {
         Pending p = Pending.peek();
         if (p == null) return;
         AccessibilityNodeInfo root = getRootInActiveWindow();
         boolean inApp = root != null && root.getPackageName() != null && p.pkg.contentEquals(root.getPackageName());
+        Log.d(TAG, "attempt age=" + p.age() + " root=" + (root == null ? "null" : root.getPackageName())
+                + " picked=" + p.picked + " opened=" + p.opened + " pasted=" + p.pasted
+                + " captioned=" + p.captioned + " pressSend=" + p.pressSend);
         if (p.expired()) {
             if (!p.reported) {
                 p.reported = true;
@@ -267,7 +274,10 @@ public class AutoSendService extends AccessibilityService {
 
         // 4. Press Send (it is often disabled while the image uploads).
         AccessibilityNodeInfo send = field == null ? null : findSend(root); // only on a chat screen
+        Log.d(TAG, "send field=" + (field != null) + " button=" + (send == null ? "none"
+                : send.getContentDescription() + "/" + send.getViewIdResourceName() + " enabled=" + send.isEnabled()));
         if (send != null && send.isEnabled() && send.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+            Log.d(TAG, "send clicked");
             Pending.clear();
             return;
         }
