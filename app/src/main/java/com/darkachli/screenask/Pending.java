@@ -32,6 +32,7 @@ final class Pending {
     boolean drawerTried;
     long openStartedAt;
     boolean pasted;
+    int sendTries;
     boolean captioned;
     boolean reported;
 

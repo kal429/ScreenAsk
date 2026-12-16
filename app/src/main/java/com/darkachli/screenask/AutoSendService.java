@@ -245,7 +245,7 @@ public class AutoSendService extends AccessibilityService {
             field.performAction(AccessibilityNodeInfo.ACTION_CLICK);
             field.performAction(AccessibilityNodeInfo.ACTION_PASTE);
             p.pasted = true;
-            schedule(1500); // give the app time to attach the image
+            schedule(2500); // give the app time to attach the image
             return;
         }
 
@@ -276,9 +276,20 @@ public class AutoSendService extends AccessibilityService {
         AccessibilityNodeInfo send = field == null ? null : findSend(root); // only on a chat screen
         Log.d(TAG, "send field=" + (field != null) + " button=" + (send == null ? "none"
                 : send.getContentDescription() + "/" + send.getViewIdResourceName() + " enabled=" + send.isEnabled()));
-        if (send != null && send.isEnabled() && send.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
-            Log.d(TAG, "send clicked");
+        if (p.sendTries > 0 && !hasAttachment(root)) {
+            // The box is empty again: the message went out.
+            Log.d(TAG, "sent after " + p.sendTries + " tries");
             Pending.clear();
+            return;
+        }
+        if (send != null && send.isEnabled() && send.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+            p.sendTries++;
+            Log.d(TAG, "send clicked, try " + p.sendTries);
+            if (p.sendTries >= 8 || !hasAttachment(root) && p.sendTries > 1) {
+                Pending.clear();
+                return;
+            }
+            schedule(1500); // check that it went out; press again if the image is still in the box
             return;
         }
         schedule(700);
@@ -382,6 +393,31 @@ public class AutoSendService extends AccessibilityService {
             }
         }
         return null;
+    }
+
+    /** Labels that show an image is still waiting in the message box. */
+    private static final String[] ATTACHMENT_WORDS = {
+            "attached picture", "remove image attachment", "remove attachment", "attachment",
+            "تم إرفاق", "إزالة المرفق", "المرفق"
+    };
+
+    private static boolean hasAttachment(AccessibilityNodeInfo root) {
+        ArrayDeque<AccessibilityNodeInfo> queue = new ArrayDeque<>();
+        queue.add(root);
+        while (!queue.isEmpty()) {
+            AccessibilityNodeInfo n = queue.poll();
+            if (n.isVisibleToUser()) {
+                String d = norm(n.getContentDescription());
+                if (!d.isEmpty() && !d.equals("قائمة المرفقات")) {
+                    for (String w : ATTACHMENT_WORDS) if (d.contains(w)) return true;
+                }
+            }
+            for (int i = 0; i < n.getChildCount(); i++) {
+                AccessibilityNodeInfo ch = n.getChild(i);
+                if (ch != null) queue.add(ch);
+            }
+        }
+        return false;
     }
 
     private static AccessibilityNodeInfo clickableSelfOrParent(AccessibilityNodeInfo n) {
