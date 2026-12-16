@@ -35,6 +35,8 @@ public class MainActivity extends Activity {
     private TextView assistStatus;
     private Switch autoSwitch;
     private Switch popupSwitch;
+    private Switch handleSwitch;
+    private RadioGroup handleGroup;
     private Switch keepSwitch;
     private RadioGroup claudeGroup;
     private EditText projectName;
@@ -104,6 +106,38 @@ public class MainActivity extends Activity {
 
         root.addView(header(R.string.how_title));
         root.addView(text(getString(R.string.how_desc), 15, false));
+
+        // The quick handle: tap/long-press opens ScreenAsk, drag sends the screen at once.
+        root.addView(header(R.string.handle_title));
+        handleSwitch = new Switch(this);
+        handleSwitch.setText(R.string.handle_on);
+        handleSwitch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        handleSwitch.setPadding(0, dp(4), 0, dp(4));
+        handleSwitch.setOnCheckedChangeListener((b, on) -> {
+            Store.setHandleEnabled(this, on);
+            AutoSendService.refreshHandle();
+        });
+        root.addView(handleSwitch);
+        root.addView(text(getString(R.string.handle_desc), 14, false));
+        handleGroup = new RadioGroup(this);
+        int[][] spots = {{QuickHandle.POS_BOTTOM, R.string.handle_bottom}, {QuickHandle.POS_RIGHT, R.string.handle_right},
+                {QuickHandle.POS_LEFT, R.string.handle_left}};
+        for (int[] sp : spots) {
+            RadioButton rb = new RadioButton(this);
+            rb.setId(View.generateViewId());
+            rb.setTag(sp[0]);
+            rb.setText(sp[1]);
+            rb.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+            handleGroup.addView(rb);
+        }
+        handleGroup.setOnCheckedChangeListener((g, id) -> {
+            View v = g.findViewById(id);
+            if (v != null && (Integer) v.getTag() != Store.handlePos(this)) {
+                Store.setHandlePos(this, (Integer) v.getTag());
+                AutoSendService.refreshHandle();
+            }
+        });
+        root.addView(handleGroup);
 
         // Step 1: accessibility (floating button + auto-send)
         root.addView(header(R.string.setup_title));
@@ -214,6 +248,11 @@ public class MainActivity extends Activity {
         assistStatus.setText(isAssistant() ? R.string.status_ok : R.string.status_no);
         autoSwitch.setChecked(Store.autoSend(this));
         popupSwitch.setChecked(Store.popup(this));
+        handleSwitch.setChecked(Store.handleEnabled(this));
+        for (int i = 0; i < handleGroup.getChildCount(); i++) {
+            View v = handleGroup.getChildAt(i);
+            if ((Integer) v.getTag() == Store.handlePos(this)) handleGroup.check(v.getId());
+        }
         keepSwitch.setChecked(Store.keepSameChat(this));
         int mode = Store.claudeMode(this);
         for (int i = 0; i < claudeGroup.getChildCount(); i++) {

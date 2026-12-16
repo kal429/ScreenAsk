@@ -24,6 +24,8 @@ public final class Store {
     private static final String KEY_CLAUDE_PROJECT = "claude_project";
     private static final String KEY_DIAG = "autosend_diag";
     private static final String KEY_POPUP = "popup_window";
+    private static final String KEY_HANDLE = "quick_handle";
+    private static final String KEY_HANDLE_POS = "quick_handle_pos";
 
     private Store() {
     }
@@ -72,6 +74,24 @@ public final class Store {
 
     public static void setPopup(Context c, boolean on) {
         prefs(c).edit().putBoolean(KEY_POPUP, on).apply();
+    }
+
+    /** Show ScreenAsk's own handle (tap/long-press: full screen; drag: quick send). On by default. */
+    public static boolean handleEnabled(Context c) {
+        return prefs(c).getBoolean(KEY_HANDLE, true);
+    }
+
+    public static void setHandleEnabled(Context c, boolean on) {
+        prefs(c).edit().putBoolean(KEY_HANDLE, on).apply();
+    }
+
+    /** Where the handle sits: QuickHandle.POS_BOTTOM, POS_RIGHT or POS_LEFT. */
+    public static int handlePos(Context c) {
+        return prefs(c).getInt(KEY_HANDLE_POS, QuickHandle.POS_BOTTOM);
+    }
+
+    public static void setHandlePos(Context c, int pos) {
+        prefs(c).edit().putInt(KEY_HANDLE_POS, pos).apply();
     }
 
     /** What the auto-send saw the last time it could not finish (to help fix it). */

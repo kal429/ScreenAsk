@@ -4,7 +4,7 @@
     <string name="author">by MHD Eyad Darkachli</string>
 
     <string name="how_title">How to use</string>
-    <string name="how_desc">Swipe up from the bottom of the screen with two fingers (or tap the floating button, or use the Quick Settings tile). Drag a box around the part you want, then resize it from its corners or move it. Without a box, the whole screen is sent. Then tap Claude, Gemini or ChatGPT. You can type a message to go with the image.\n\nThe first send to an app starts a new chat. Later sends go to that same chat for 24 hours, then a new chat starts.</string>
+    <string name="how_desc">ScreenAsk adds a small handle at the bottom of the screen.\n• Drag from it: Claude, Gemini and ChatGPT appear. Release on one to send the whole screen to it at once.\n• Tap or long-press it: ScreenAsk opens, where you can drag a box around part of the screen, type a message, and choose the app.\n\nYou can also open ScreenAsk with the two-finger swipe, the floating button, the volume keys or the Quick Settings tile.\n\nThe first send to an app starts a new chat. Later sends go to that same chat for 24 hours, then a new chat starts.</string>
 
     <string name="setup_title">Setup</string>
     <string name="step_a11y">1. Turn on ScreenAsk in Accessibility</string>
@@ -80,4 +80,11 @@
     <string name="btn_open_shortcut">Choose how to open</string>
     <string name="popup">Open the AI in a pop-up window</string>
     <string name="popup_hint">The AI app opens as a floating window over what you were doing, instead of full screen. Works on devices with pop-up view (such as Samsung Galaxy).</string>
+    <string name="handle_title">Quick handle</string>
+    <string name="handle_on">Show the ScreenAsk handle</string>
+    <string name="handle_desc">Drag from the handle to send the whole screen at once: left, up or right picks the app. Tap or long-press it to open ScreenAsk. The bottom handle hides while the keyboard is open.</string>
+    <string name="handle_bottom">Bottom of the screen</string>
+    <string name="handle_right">Right edge</string>
+    <string name="handle_left">Left edge</string>
+    <string name="t_quick_sent">Sent to %1$s.</string>
 </resources>

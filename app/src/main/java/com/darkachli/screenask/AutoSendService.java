@@ -60,6 +60,7 @@ public class AutoSendService extends AccessibilityService {
         running = true;
         instance = this;
         getAccessibilityButtonController().registerAccessibilityButtonCallback(buttonCallback);
+        startHandle();
     }
 
     @Override
@@ -67,6 +68,7 @@ public class AutoSendService extends AccessibilityService {
         running = false;
         instance = null;
         getAccessibilityButtonController().unregisterAccessibilityButtonCallback(buttonCallback);
+        stopHandle();
         return super.onUnbind(intent);
     }
 
@@ -75,6 +77,7 @@ public class AutoSendService extends AccessibilityService {
         running = false;
         instance = null;
         handler.removeCallbacks(step);
+        stopHandle();
         super.onDestroy();
     }
 
@@ -103,25 +106,115 @@ public class AutoSendService extends AccessibilityService {
             CaptureActivity.closeIfShowing();
             return;
         }
-        takeScreenshot(Display.DEFAULT_DISPLAY, getMainExecutor(), new TakeScreenshotCallback() {
+        takeShot(this::openFull);
+    }
+
+    /** Opens the full ScreenAsk screen (box selection and message box) with this screenshot. */
+    private void openFull(Bitmap bmp) {
+        CaptureActivity.put(bmp);
+        Intent i = new Intent(this, CaptureActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
+        startActivity(i, CaptureActivity.launchOptions(this));
+    }
+
+    /** Sends the whole screen straight to one AI app (the handle's drag gesture). */
+    private void quickSend(AiTarget t, Bitmap bmp) {
+        final android.content.Context app = getApplicationContext();
+        new Thread(() -> {
+            android.net.Uri uri = null;
+            try {
+                uri = ShotProvider.uriFor(Dispatcher.save(app, bmp));
+            } catch (Exception ignored) {
+            }
+            final android.net.Uri u = uri;
+            handler.post(() -> {
+                if (u == null) {
+                    Toast.makeText(this, R.string.t_error, Toast.LENGTH_LONG).show();
+                    return;
+                }
+                int r = Dispatcher.send(this, t, u, false, "");
+                if (r == Dispatcher.APP_MISSING) {
+                    Toast.makeText(this, getString(R.string.t_app_missing, t.label), Toast.LENGTH_LONG).show();
+                } else if (r == Dispatcher.SAME_COPIED) {
+                    Toast.makeText(this, R.string.t_copied, Toast.LENGTH_LONG).show();
+                } else {
+                    Toast.makeText(this, getString(R.string.t_quick_sent, t.label), Toast.LENGTH_SHORT).show();
+                }
+            });
+        }).start();
+    }
+
+    /** Takes a screenshot without ScreenAsk's own handle in it. */
+    private void takeShot(java.util.function.Consumer<Bitmap> done) {
+        if (quick != null) quick.setVisible(false);
+        handler.postDelayed(() -> takeScreenshot(Display.DEFAULT_DISPLAY, getMainExecutor(), new TakeScreenshotCallback() {
             @Override
             public void onSuccess(ScreenshotResult result) {
                 HardwareBuffer buffer = result.getHardwareBuffer();
                 Bitmap hw = Bitmap.wrapHardwareBuffer(buffer, result.getColorSpace());
                 Bitmap bmp = hw == null ? null : hw.copy(Bitmap.Config.ARGB_8888, false);
                 buffer.close();
-                if (bmp == null) return;
-                CaptureActivity.put(bmp);
-                Intent i = new Intent(AutoSendService.this, CaptureActivity.class)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
-                startActivity(i, CaptureActivity.launchOptions(AutoSendService.this));
+                if (quick != null) quick.setVisible(true);
+                if (bmp != null) done.accept(bmp);
             }
 
             @Override
             public void onFailure(int errorCode) {
+                if (quick != null) quick.setVisible(true);
                 Toast.makeText(AutoSendService.this, getString(R.string.t_capture_failed, errorCode), Toast.LENGTH_LONG).show();
             }
+        }), quick != null ? 120 : 0);
+    }
+
+    // ---------- Quick handle ----------
+
+    private QuickHandle quick;
+
+    private final Runnable keyboardWatch = new Runnable() {
+        @Override
+        public void run() {
+            if (quick == null) return;
+            // The bottom handle would sit on the keyboard's space bar: hide it while a keyboard is open.
+            boolean ime = false;
+            if (quick.isBottom()) {
+                for (android.view.accessibility.AccessibilityWindowInfo w : getWindows()) {
+                    if (w.getType() == android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD) {
+                        ime = true;
+                        break;
+                    }
+                }
+            }
+            quick.setVisible(!ime && !CaptureActivity.isShowing());
+            handler.postDelayed(this, 800);
+        }
+    };
+
+    /** Applies the handle settings (called from the settings screen). */
+    static void refreshHandle() {
+        AutoSendService s = instance;
+        if (s != null && s.quick != null) s.quick.update();
+    }
+
+    private void startHandle() {
+        quick = new QuickHandle(this, new QuickHandle.Callbacks() {
+            @Override
+            public void openFull() {
+                takeShot(AutoSendService.this::openFull);
+            }
+
+            @Override
+            public void quickSend(AiTarget t) {
+                takeShot(b -> AutoSendService.this.quickSend(t, b));
+            }
         });
+        quick.update();
+        handler.post(keyboardWatch);
+    }
+
+    private void stopHandle() {
+        handler.removeCallbacks(keyboardWatch);
+        if (quick != null) quick.remove();
+        quick = null;
     }
 
     // ---------- Auto-send ----------
