@@ -103,4 +103,13 @@
     <string name="tr_lang_ar">Arabic</string>
     <string name="tr_lang_en">English</string>
     <string name="calc_open">Open the calculator</string>
+    <string name="calc_store_title">Store Ans in (STO)</string>
+    <string name="calc_var_title">Insert a variable</string>
+    <string name="calc_mode_comp">Calculate (COMP)</string>
+    <string name="calc_mode_lin2">Two equations, two unknowns (x, y)</string>
+    <string name="calc_mode_lin3">Three equations, three unknowns (x, y, z)</string>
+    <string name="calc_coef_hint_poly">Enter the coefficients. Each box accepts an expression such as 1/2 or √2.</string>
+    <string name="calc_coef_hint_lin">One row per equation: a·x + b·y (+ c·z) = the last value.</string>
+    <string name="calc_solve">Solve</string>
+    <string name="calc_no_single">No single solution</string>
 </resources>
