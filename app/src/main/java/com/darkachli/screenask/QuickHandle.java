@@ -3,10 +3,14 @@ package com.darkachli.screenask;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.graphics.Shader;
+import android.graphics.Typeface;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
@@ -55,7 +59,7 @@ final class QuickHandle {
     static final int POS_BOTTOM = 0, POS_RIGHT = 1, POS_LEFT = 2;
 
     private static final long LONG_PRESS_MS = 400;
-    private static final int SIZE_DP = 44;
+    private static final int LONG_DP = 104, SHORT_DP = 34; // the tab's length along the edge, and its depth
 
     private final Context ctx;
     private final WindowManager wm;
@@ -105,10 +109,10 @@ final class QuickHandle {
     private void add() {
         handle = new HandleView(ctx);
         boolean bottom = pos == POS_BOTTOM;
-        // A square you can see and hit easily. On the side edges it also switches off the system's
+        // A tab you can see and hit easily. On the side edges it also switches off the system's
         // back swipe where it sits, so touching it never goes back.
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
-                px(SIZE_DP), px(SIZE_DP),
+                bottom ? px(LONG_DP) : px(SHORT_DP), bottom ? px(SHORT_DP) : px(LONG_DP),
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
                         | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
@@ -249,33 +253,100 @@ final class QuickHandle {
 
     // ---------- Views ----------
 
-    /** A white square with a dark edge, visible on light and dark screens. */
+    /**
+     * The "Ask AI" tab: dark, stuck to the edge, with a stripe in the three AI colours along its inner side,
+     * a sparkle and the words "Ask AI". On a side edge the words run along the edge.
+     */
     private final class HandleView extends View {
-        private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint body = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint stripe = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint ink = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path shape = new Path();
+        private final Path star = new Path();
+        private final String label;
 
         HandleView(Context c) {
             super(c);
-            fill.setColor(0xEEFFFFFF);
-            edge.setStyle(Paint.Style.STROKE);
-            edge.setStrokeWidth(px(1.5f));
-            edge.setColor(0xB3000000);
+            label = c.getString(R.string.handle_label);
+            body.setColor(0xF2202124);
+            rim.setStyle(Paint.Style.STROKE);
+            rim.setStrokeWidth(px(1));
+            rim.setColor(0x40FFFFFF);
+            ink.setColor(Color.WHITE);
+            ink.setTextSize(px(12));
+            ink.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+            ink.setTextAlign(Paint.Align.CENTER);
             setContentDescription(c.getString(R.string.app_name));
         }
 
         @Override
         protected void onLayout(boolean changed, int l, int t, int r, int b) {
             super.onLayout(changed, l, t, r, b);
-            // The whole square is ours: the system back swipe does not start here.
+            // The whole tab is ours: the system back swipe does not start here.
             setSystemGestureExclusionRects(Collections.singletonList(new Rect(0, 0, r - l, b - t)));
+        }
+
+        /** A rectangle with round corners on the side facing into the screen, square on the edge side. */
+        private void tabPath(RectF r, float rad) {
+            float[] radii;
+            if (pos == POS_LEFT) radii = new float[]{0, 0, rad, rad, rad, rad, 0, 0};
+            else if (pos == POS_RIGHT) radii = new float[]{rad, rad, 0, 0, 0, 0, rad, rad};
+            else radii = new float[]{rad, rad, rad, rad, rad, rad, rad, rad};
+            shape.reset();
+            shape.addRoundRect(r, radii, Path.Direction.CW);
+        }
+
+        /** A four-pointed sparkle centred on (cx, cy). */
+        private void sparkle(Canvas c, float cx, float cy, float r) {
+            float k = r * 0.28f;
+            star.reset();
+            star.moveTo(cx, cy - r);
+            star.quadTo(cx + k, cy - k, cx + r, cy);
+            star.quadTo(cx + k, cy + k, cx, cy + r);
+            star.quadTo(cx - k, cy + k, cx - r, cy);
+            star.quadTo(cx - k, cy - k, cx, cy - r);
+            star.close();
+            c.drawPath(star, ink);
         }
 
         @Override
         protected void onDraw(Canvas c) {
-            float inset = px(4);
-            RectF r = new RectF(inset, inset, getWidth() - inset, getHeight() - inset);
-            c.drawRoundRect(r, px(7), px(7), fill);
-            c.drawRoundRect(r, px(7), px(7), edge);
+            float w = getWidth(), h = getHeight();
+            boolean bottom = pos == POS_BOTTOM;
+            RectF r = new RectF(0, 0, w, h);
+            tabPath(r, px(12));
+            c.drawPath(shape, body);
+            c.drawPath(shape, rim);
+
+            // Claude orange, Gemini blue, ChatGPT green, along the inner side.
+            int[] cols = {AiTarget.CLAUDE.color, AiTarget.GEMINI.color, AiTarget.CHATGPT.color};
+            float st = px(3);
+            RectF s;
+            if (pos == POS_LEFT) s = new RectF(w - st, px(10), w, h - px(10));
+            else if (pos == POS_RIGHT) s = new RectF(0, px(10), st, h - px(10));
+            else s = new RectF(px(14), 0, w - px(14), st);
+            stripe.setShader(bottom ? new LinearGradient(s.left, 0, s.right, 0, cols, null, Shader.TileMode.CLAMP)
+                    : new LinearGradient(0, s.top, 0, s.bottom, cols, null, Shader.TileMode.CLAMP));
+            c.drawRoundRect(s, st / 2, st / 2, stripe);
+
+            Paint.FontMetrics fm = ink.getFontMetrics();
+            float textW = ink.measureText(label), gap = px(5), spark = px(5.5f);
+            float total = spark * 2 + gap + textW;
+            if (bottom) {
+                float x0 = (w - total) / 2, cy = h / 2 + st / 2;
+                sparkle(c, x0 + spark, cy, spark);
+                c.drawText(label, x0 + spark * 2 + gap + textW / 2, cy - (fm.ascent + fm.descent) / 2, ink);
+            } else {
+                // Words run along the edge: bottom to top on the left, top to bottom on the right.
+                float cx = pos == POS_LEFT ? (w - st) / 2 : (w + st) / 2;
+                c.save();
+                c.rotate(pos == POS_LEFT ? -90 : 90, cx, h / 2);
+                float x0 = cx - total / 2;
+                sparkle(c, x0 + spark, h / 2, spark);
+                c.drawText(label, x0 + spark * 2 + gap + textW / 2, h / 2 - (fm.ascent + fm.descent) / 2, ink);
+                c.restore();
+            }
         }
     }
 

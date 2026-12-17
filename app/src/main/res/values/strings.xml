@@ -164,4 +164,5 @@
     <string name="tl_to">Translate into</string>
     <string name="tl_tap_hint">Tap a paragraph, or long-press a word, to select text</string>
     <string name="tl_copy_sel">Copy</string>
+    <string name="handle_label" translatable="false">Ask AI</string>
 </resources>
