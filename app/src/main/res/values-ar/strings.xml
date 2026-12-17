@@ -112,4 +112,30 @@
     <string name="calc_coef_hint_lin">سطر لكل معادلة: a·x + b·y (+ c·z) = القيمة الأخيرة.</string>
     <string name="calc_solve">حلّ</string>
     <string name="calc_no_single">لا يوجد حل وحيد</string>
+    <string name="setup_again">إعادة الإعداد</string>
+    <string name="setup_back">رجوع</string>
+    <string name="setup_next">التالي</string>
+    <string name="setup_finish">ابدأ</string>
+    <string name="setup_step">الخطوة %1$d من %2$d</string>
+    <string name="setup_welcome_title">مرحبًا بك في اسأل الشاشة</string>
+    <string name="setup_welcome_body">أرسل ما على شاشتك إلى Claude أو Gemini أو ChatGPT بحركة واحدة، دون حفظ لقطات شاشة ودون التنقل بين التطبيقات.\n\nبضعة خيارات سريعة وتصبح جاهزًا.</string>
+    <string name="setup_ai_title">ما تطبيقات الذكاء الاصطناعي التي تستخدمها؟</string>
+    <string name="setup_ai_body">لن تظهر في اختصارات التطبيق إلا التطبيقات التي تختارها، ويمكنك تغيير ذلك لاحقًا.</string>
+    <string name="setup_ai_none">اختر تطبيقًا واحدًا على الأقل.</string>
+    <string name="setup_mode_title">كيف يُفتح الذكاء الاصطناعي؟</string>
+    <string name="setup_mode_body">عند إرسال شاشتك، يُفتح تطبيق الذكاء الاصطناعي:</string>
+    <string name="setup_mode_popup">في نافذة منبثقة</string>
+    <string name="setup_mode_popup_desc">نافذة عائمة فوق ما تفعله.</string>
+    <string name="setup_mode_full">بملء الشاشة</string>
+    <string name="setup_mode_full_desc">يُفتح التطبيق بشكل عادي.</string>
+    <string name="setup_mode_split">بتقسيم الشاشة</string>
+    <string name="setup_mode_split_desc">تطبيقك في نصف، والذكاء الاصطناعي في النصف الآخر.</string>
+    <string name="setup_a11y_title">إذن: إمكانية الوصول</string>
+    <string name="setup_a11y_disclosure">يستخدم التطبيق خدمة إمكانية الوصول في أندرويد (AccessibilityService API) ليعمل. يُرجى قراءة طريقة استخدامها:\n\n• يلتقط صورة لشاشتك فقط عندما تستخدم أحد اختصارات التطبيق (المقبض أو الإيماءة أو الزر العائم أو المربع).\n• يعرض مقبضه وأزراره فوق التطبيقات الأخرى.\n• في Claude وGemini وChatGPT فقط، ولثوانٍ معدودة بعد الإرسال، يقرأ الشاشة ليلصق صورتك ويكتب رسالتك ويضغط «إرسال» نيابةً عنك.\n\nلا يجمع التطبيق أي بيانات ولا يخزنها ولا يشاركها. تذهب لقطة شاشتك فقط إلى تطبيق الذكاء الاصطناعي الذي تختاره، وتُحذف نسختها المؤقتة على جهازك خلال ساعة. ليس للتطبيق خوادم ولا يستخدم الإنترنت.\n\nاضغط «أوافق وأفعّل»، ثم فعّل التطبيق في القائمة.</string>
+    <string name="setup_a11y_agree">أوافق وأفعّل</string>
+    <string name="setup_a11y_restricted">إذا كان المفتاح معطّلًا (للتطبيقات المثبتة من خارج متجر Play): افتح معلومات التطبيق، واضغط على ⋮ في الأعلى، واختر «السماح بالإعدادات المقيدة»، ثم أعد المحاولة.</string>
+    <string name="setup_a11y_on">✓ التطبيق مفعّل</string>
+    <string name="setup_a11y_off">✗ لم يُفعَّل بعد</string>
+    <string name="setup_done_title">أصبحت جاهزًا</string>
+    <string name="setup_done_body">استخدم المقبض الصغير أسفل الشاشة:\n\n• اسحب منه واترك إصبعك على أحد التطبيقات: تُرسَل شاشتك كاملة فورًا.\n• اضغط عليه أو اضغط مطولًا: يُفتح التطبيق، فتستطيع تحديد جزء من الشاشة بمربع وإضافة رسالة.\n\nيمكنك تغيير كل شيء لاحقًا من الإعدادات.</string>
 </resources>

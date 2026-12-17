@@ -220,9 +220,7 @@ final class QuickHandle {
         targets.clear();
         // Left to right: Translate, Claude, Gemini, ChatGPT, Calculator.
         targets.add(new Item(Item.TRANSLATE, ctx.getString(R.string.pick_translate), 0xFF8E44AD, null));
-        for (AiTarget t : AiTarget.values()) {
-            if (Dispatcher.isInstalled(ctx, t)) targets.add(new Item(Item.AI, t.label, t.color, t));
-        }
+        for (AiTarget t : Store.activeAis(ctx)) targets.add(new Item(Item.AI, t.label, t.color, t));
         if (BuildConfig.HAS_CALCULATOR) {
             targets.add(new Item(Item.CALC, ctx.getString(R.string.pick_calc), 0xFF546E7A, null));
         }

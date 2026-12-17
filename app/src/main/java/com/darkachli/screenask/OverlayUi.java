@@ -135,8 +135,7 @@ final class OverlayUi {
         caption.setText("");
         aiRow.removeAllViews();
         int shown = 0;
-        for (AiTarget t : AiTarget.values()) {
-            if (!Dispatcher.isInstalled(ctx, t)) continue;
+        for (AiTarget t : Store.activeAis(ctx)) {
             Button b = new Button(ctx);
             b.setAllCaps(false);
             String sub = ctx.getString(Store.sessionActive(ctx, t) ? R.string.s_same_chat : R.string.s_next_new);

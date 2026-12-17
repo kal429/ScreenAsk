@@ -26,6 +26,8 @@ public final class Store {
     private static final String KEY_POPUP = "popup_window";
     private static final String KEY_HANDLE = "quick_handle";
     private static final String KEY_SPLIT = "split_screen";
+    private static final String KEY_SETUP = "setup_done";
+    private static final String KEY_AIS = "enabled_ais";
     private static final String KEY_TR_AI = "translate_ai";
     private static final String KEY_TR_LANG = "translate_lang";
     private static final String KEY_HANDLE_POS = "quick_handle_pos";
@@ -79,6 +81,46 @@ public final class Store {
         prefs(c).edit().putBoolean(KEY_POPUP, on).apply();
     }
 
+    /** True once the first-run setup has been completed. */
+    public static boolean setupDone(Context c) {
+        return prefs(c).getBoolean(KEY_SETUP, false);
+    }
+
+    public static void setSetupDone(Context c, boolean done) {
+        prefs(c).edit().putBoolean(KEY_SETUP, done).apply();
+    }
+
+    /** Whether the user chose to use this AI app (all three by default). */
+    public static boolean aiEnabled(Context c, AiTarget t) {
+        String s = prefs(c).getString(KEY_AIS, null);
+        return s == null || ("," + s + ",").contains("," + t.key + ",");
+    }
+
+    public static void setEnabledAis(Context c, java.util.List<AiTarget> list) {
+        StringBuilder sb = new StringBuilder();
+        for (AiTarget t : list) {
+            if (sb.length() > 0) sb.append(',');
+            sb.append(t.key);
+        }
+        prefs(c).edit().putString(KEY_AIS, sb.toString()).apply();
+    }
+
+    /** The AI apps to offer: chosen in setup and installed. */
+    public static java.util.List<AiTarget> activeAis(Context c) {
+        java.util.List<AiTarget> out = new java.util.ArrayList<>();
+        for (AiTarget t : AiTarget.values()) if (aiEnabled(c, t) && Dispatcher.isInstalled(c, t)) out.add(t);
+        return out;
+    }
+
+    /** How the AI app opens: 0 full screen, 1 pop-up window, 2 split screen. */
+    public static int openMode(Context c) {
+        return split(c) ? 2 : popup(c) ? 1 : 0;
+    }
+
+    public static void setOpenMode(Context c, int mode) {
+        prefs(c).edit().putBoolean(KEY_SPLIT, mode == 2).putBoolean("popup_window", mode == 1).apply();
+    }
+
     /** Open the AI app next to the current app (split screen) instead of over it. */
     public static boolean split(Context c) {
         return prefs(c).getBoolean(KEY_SPLIT, false);
@@ -90,7 +132,13 @@ public final class Store {
 
     /** Which AI translates (AiTarget key). */
     public static String translateAi(Context c) {
-        return prefs(c).getString(KEY_TR_AI, AiTarget.CLAUDE.key);
+        String key = prefs(c).getString(KEY_TR_AI, AiTarget.CLAUDE.key);
+        // If that app was turned off in setup, use the first app that is still on.
+        if (!aiEnabled(c, AiTarget.fromKey(key))) {
+            java.util.List<AiTarget> on = activeAis(c);
+            if (!on.isEmpty()) return on.get(0).key;
+        }
+        return key;
     }
 
     public static void setTranslateAi(Context c, String key) {

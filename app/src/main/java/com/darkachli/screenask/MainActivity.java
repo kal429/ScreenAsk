@@ -49,6 +49,11 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        if (!Store.setupDone(this)) {
+            startActivity(new Intent(this, SetupActivity.class));
+            finish();
+            return;
+        }
         setContentView(buildUi());
     }
 
@@ -106,6 +111,7 @@ public class MainActivity extends Activity {
 
         root.addView(text(getString(R.string.app_name), 26, true));
         root.addView(text(getString(R.string.author), 13, false));
+        root.addView(button(R.string.setup_again, v -> startActivity(new Intent(this, SetupActivity.class))));
 
         root.addView(header(R.string.how_title));
         root.addView(text(getString(R.string.how_desc), 15, false));
@@ -192,6 +198,7 @@ public class MainActivity extends Activity {
         root.addView(text(getString(R.string.tr_ai), 15, true));
         trAiGroup = new RadioGroup(this);
         for (AiTarget t : AiTarget.values()) {
+            if (!Store.aiEnabled(this, t)) continue;
             RadioButton rb = new RadioButton(this);
             rb.setId(View.generateViewId());
             rb.setTag(t.key);
@@ -320,6 +327,7 @@ public class MainActivity extends Activity {
     private void renderChats() {
         chats.removeAllViews();
         for (AiTarget t : AiTarget.values()) {
+            if (!Store.aiEnabled(this, t)) continue;
             String state;
             if (!Dispatcher.isInstalled(this, t)) {
                 state = getString(R.string.chat_not_installed);

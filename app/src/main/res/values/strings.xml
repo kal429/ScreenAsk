@@ -112,4 +112,30 @@
     <string name="calc_coef_hint_lin">One row per equation: a·x + b·y (+ c·z) = the last value.</string>
     <string name="calc_solve">Solve</string>
     <string name="calc_no_single">No single solution</string>
+    <string name="setup_again">Run setup again</string>
+    <string name="setup_back">Back</string>
+    <string name="setup_next">Next</string>
+    <string name="setup_finish">Start</string>
+    <string name="setup_step">Step %1$d of %2$d</string>
+    <string name="setup_welcome_title">Welcome to ScreenAsk</string>
+    <string name="setup_welcome_body">Send what is on your screen to Claude, Gemini or ChatGPT in one move, with no screenshots to save and no apps to switch.\n\nA few quick choices and you are ready.</string>
+    <string name="setup_ai_title">Which AI apps do you use?</string>
+    <string name="setup_ai_body">Only the apps you choose will appear in ScreenAsk's shortcuts. You can change this later.</string>
+    <string name="setup_ai_none">Choose at least one app.</string>
+    <string name="setup_mode_title">How should the AI open?</string>
+    <string name="setup_mode_body">When you send your screen, the AI app opens:</string>
+    <string name="setup_mode_popup">In a pop-up window</string>
+    <string name="setup_mode_popup_desc">A floating window over what you are doing.</string>
+    <string name="setup_mode_full">Full screen</string>
+    <string name="setup_mode_full_desc">The AI app opens normally.</string>
+    <string name="setup_mode_split">Split screen</string>
+    <string name="setup_mode_split_desc">Your app on one half, the AI on the other.</string>
+    <string name="setup_a11y_title">Permission: Accessibility</string>
+    <string name="setup_a11y_disclosure">ScreenAsk uses Android's Accessibility service (AccessibilityService API) to work. Please read how:\n\n• It takes a screenshot of your screen only when you use a ScreenAsk shortcut (the handle, gesture, floating button or tile).\n• It shows its handle and buttons over other apps.\n• In Claude, Gemini and ChatGPT only, and only for a few seconds after you send, it reads the screen to paste your image, type your message and press Send for you.\n\nScreenAsk does not collect, store or share any data. Your screenshot goes only to the AI app you choose; a temporary copy on your device is deleted within an hour. ScreenAsk has no servers and does not use the internet.\n\nTap “Agree and turn on”, then turn on ScreenAsk in the list.</string>
+    <string name="setup_a11y_agree">Agree and turn on</string>
+    <string name="setup_a11y_restricted">If the switch is greyed out (apps installed outside the Play Store): open App info, tap ⋮ at the top, choose “Allow restricted settings”, then try again.</string>
+    <string name="setup_a11y_on">✓ ScreenAsk is turned on</string>
+    <string name="setup_a11y_off">✗ Not turned on yet</string>
+    <string name="setup_done_title">You are ready</string>
+    <string name="setup_done_body">Use the small handle at the bottom of the screen:\n\n• Drag from it and release on an app: your whole screen is sent at once.\n• Tap or long-press it: ScreenAsk opens, so you can select part of the screen with a box and add a message.\n\nYou can change everything later in the settings.</string>
 </resources>
