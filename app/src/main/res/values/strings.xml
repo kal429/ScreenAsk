@@ -68,8 +68,8 @@
 
     <string name="s_caption_hint">Add a message (optional)</string>
     <string name="btn_open_shortcut">Choose how to open</string>
-    <string name="handle_title">Quick handle</string>
-    <string name="handle_on">Show the ScreenAsk handle</string>
+    <string name="handle_title">“Ask AI” tab</string>
+    <string name="handle_on">Show the tab</string>
     <string name="handle_bottom">Bottom of the screen</string>
     <string name="handle_right">Right edge</string>
     <string name="handle_left">Left edge</string>

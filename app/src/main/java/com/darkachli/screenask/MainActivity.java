@@ -23,7 +23,6 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.button.MaterialButtonToggleGroup;
 import com.google.android.material.card.MaterialCardView;
@@ -78,14 +77,16 @@ public class MainActivity extends Activity {
 
     private View buildUi() {
         LinearLayout root = Ui.column(this);
-        MaterialToolbar bar = new MaterialToolbar(this);
-        bar.setTitle(R.string.app_name);
-        root.addView(bar);
 
         ScrollView sv = new ScrollView(this);
         FrameLayout holder = new FrameLayout(this);
         LinearLayout c = Ui.readableColumn(this, MAX_WIDTH_DP);
-        c.setPadding(dp(20), dp(4), dp(20), dp(40));
+        c.setPadding(dp(20), dp(20), dp(20), dp(40));
+        TextView title = Ui.text(this, com.google.android.material.R.style.TextAppearance_Material3_HeadlineLarge,
+                getString(R.string.app_name), Ui.onSurface(this));
+        title.setAccessibilityHeading(true);
+        title.setPadding(0, dp(8), 0, dp(8));
+        c.addView(title);
         holder.addView(c, Ui.centred());
         sv.addView(holder);
         root.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));

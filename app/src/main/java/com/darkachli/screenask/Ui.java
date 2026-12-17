@@ -231,7 +231,8 @@ final class Ui {
             row.setOrientation(HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setMinimumHeight(dp(c, detail == null ? 56 : 72));
-            row.setPaddingRelative(dp(c, 16), dp(c, 12), dp(c, 8), dp(c, 12));
+            int pv = dp(c, detail == null ? 4 : 12);
+            row.setPaddingRelative(dp(c, 16), pv, dp(c, 8), pv);
 
             if (icon != null) {
                 ImageView iv = new ImageView(c);

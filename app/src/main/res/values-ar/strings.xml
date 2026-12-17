@@ -68,8 +68,8 @@
 
     <string name="s_caption_hint">أضف رسالة (اختياري)</string>
     <string name="btn_open_shortcut">اختيار طريقة الفتح</string>
-    <string name="handle_title">المقبض السريع</string>
-    <string name="handle_on">إظهار مقبض التطبيق</string>
+    <string name="handle_title">لسان «Ask AI»</string>
+    <string name="handle_on">إظهار اللسان</string>
     <string name="handle_bottom">أسفل الشاشة</string>
     <string name="handle_right">الحافة اليمنى</string>
     <string name="handle_left">الحافة اليسرى</string>
