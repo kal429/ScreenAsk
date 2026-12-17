@@ -209,13 +209,14 @@ public class TranslateActivity extends Activity {
     }
 
     private void updateLangButton() {
-        langBtn.setText(target.equals("ar") ? "→ عربي" : "→ English");
+        langBtn.setText(target.equals("ar") ? "إلى العربية" : "To English");
     }
 
     // ---------- Step 1: read the text on the screen ----------
 
     private void readText() {
         setStatus(getString(R.string.tl_reading));
+        final Rect calc = CalculatorActivity.shownBounds;
         recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
         recognizer.process(InputImage.fromBitmap(shot, 0))
                 .addOnSuccessListener(result -> {
@@ -223,6 +224,7 @@ public class TranslateActivity extends Activity {
                         Rect r = tb.getBoundingBox();
                         if (r == null || tb.getText().trim().isEmpty()) continue;
                         if (area != null && !Rect.intersects(area, r)) continue;
+                        if (calc != null && calc.contains(r.centerX(), r.centerY())) continue; // our own calculator
                         // Join the lines of a block into one sentence, as it is one piece of text.
                         Block bl = new Block(r, tb.getText().replace('\n', ' '), tb.getLines().size());
                         sampleColors(bl);

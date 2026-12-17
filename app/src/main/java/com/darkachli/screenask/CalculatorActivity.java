@@ -54,6 +54,9 @@ public class CalculatorActivity extends Activity {
     private final List<String> history = new ArrayList<>();
     private int historyPos = -1;
 
+    /** Where the calculator window is on screen (null when closed), so on-screen translation can skip it. */
+    static volatile android.graphics.Rect shownBounds;
+
     private TextView exprView, resultView, modeView;
     private FractionView fractionView;
     private SharedPreferences prefs;
@@ -129,6 +132,21 @@ public class CalculatorActivity extends Activity {
         setContentView(root);
         showResultText("0");
         render();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        View d = getWindow().getDecorView();
+        int[] loc = new int[2];
+        d.getLocationOnScreen(loc);
+        shownBounds = new android.graphics.Rect(loc[0], loc[1], loc[0] + d.getWidth(), loc[1] + d.getHeight());
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        shownBounds = null;
     }
 
     private LinearLayout.LayoutParams rowLp(float weight, int topMargin) {
@@ -238,12 +256,16 @@ public class CalculatorActivity extends Activity {
         TextView al = small(k[2], RED);
         if (round) {
             // The round keys have their names printed on the body above them.
-            sl.setText(k[0].equals("MODE") ? "SETUP  MODE" : k[0]);
+            sl.setText(k[0]);
             sl.setTextColor(k[0].equals("SHIFT") ? GOLD : k[0].equals("ALPHA") ? RED : 0xFFE0E0E0);
-            sl.setGravity(Gravity.CENTER);
+            sl.setGravity(Gravity.CENTER | Gravity.BOTTOM);
+            sl.setMinLines(2);
             if (k[0].equals("MODE")) {
-                android.text.SpannableString ss = new android.text.SpannableString("SETUP  MODE");
+                // SETUP (gold, the SHIFT function) and MODE, on two short lines so neither is cut off.
+                android.text.SpannableString ss = new android.text.SpannableString("SETUP\nMODE");
                 ss.setSpan(new android.text.style.ForegroundColorSpan(GOLD), 0, 5, 0);
+                sl.setSingleLine(false);
+                sl.setMaxLines(2);
                 sl.setText(ss);
             }
         } else {
@@ -779,11 +801,18 @@ public class CalculatorActivity extends Activity {
         top.append(degrees ? "D" : "R").append(mathFormat ? "   Math▲" : "");
         modeView.setText(top.toString());
         if (justEvaluated) {
-            exprView.setText(history.isEmpty() ? expr.toString() : history.get(history.size() - 1));
+            exprView.setText(pretty(history.isEmpty() ? expr.toString() : history.get(history.size() - 1)));
         } else {
             // The blinking-cursor bar shows where the next key goes.
-            exprView.setText(new StringBuilder(expr).insert(cursor, "▏").toString());
+            exprView.setText(pretty(new StringBuilder(expr).insert(cursor, "▏").toString()));
         }
+    }
+
+    /** Shows functions the way the real calculator prints them (sin⁻¹ rather than asin). */
+    private static String pretty(String e) {
+        return e.replace("asinh(", "sinh⁻¹(").replace("acosh(", "cosh⁻¹(").replace("atanh(", "tanh⁻¹(")
+                .replace("asin(", "sin⁻¹(").replace("acos(", "cos⁻¹(").replace("atan(", "tan⁻¹(")
+                .replace("ᴇ", "×10^");
     }
 
     /** The round 4-way pad: ◀ ▶ move the cursor, ▲ ▼ recall earlier calculations. */
