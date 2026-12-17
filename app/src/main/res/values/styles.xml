@@ -15,6 +15,19 @@
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
 
+    <!-- On-screen translation: Material 3 controls floating over the screenshot. -->
+    <style name="Theme.ScreenAsk.Overlay" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+    <style name="ThemeOverlay.ScreenAsk.IconButton" parent="">
+        <item name="materialButtonStyle">@style/Widget.Material3.Button.IconButton</item>
+    </style>
+
     <style name="ThemeOverlay.ScreenAsk.TonalButton" parent="">
         <item name="materialButtonStyle">@style/Widget.Material3.Button.TonalButton</item>
     </style>

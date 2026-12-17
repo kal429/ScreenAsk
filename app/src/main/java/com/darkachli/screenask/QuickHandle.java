@@ -47,12 +47,16 @@ final class QuickHandle {
         final String label;
         final int color;
         final AiTarget ai;
+        final android.graphics.drawable.Drawable icon; // the app's own icon, or a Material symbol
+        final boolean symbol; // true: a symbol drawn on the color, false: a full app icon
 
-        Item(int kind, String label, int color, AiTarget ai) {
+        Item(int kind, String label, int color, AiTarget ai, android.graphics.drawable.Drawable icon, boolean symbol) {
             this.kind = kind;
             this.label = label;
             this.color = color;
             this.ai = ai;
+            this.icon = icon;
+            this.symbol = symbol;
         }
     }
 
@@ -228,10 +232,15 @@ final class QuickHandle {
     private void showPicker() {
         targets.clear();
         // Left to right: Translate, Claude, Gemini, ChatGPT, Calculator.
-        targets.add(new Item(Item.TRANSLATE, ctx.getString(R.string.pick_translate), 0xFF8E44AD, null));
-        for (AiTarget t : Store.activeAis(ctx)) targets.add(new Item(Item.AI, t.label, t.color, t));
+        targets.add(new Item(Item.TRANSLATE, ctx.getString(R.string.pick_translate), 0xFF3B6BD6, null,
+                symbol(R.drawable.ic_translate), true));
+        for (AiTarget t : Store.activeAis(ctx)) {
+            android.graphics.drawable.Drawable d = Ui.appIcon(ctx, t);
+            targets.add(new Item(Item.AI, t.label, t.color, t, d, d == null));
+        }
         if (BuildConfig.HAS_CALCULATOR) {
-            targets.add(new Item(Item.CALC, ctx.getString(R.string.pick_calc), 0xFF546E7A, null));
+            targets.add(new Item(Item.CALC, ctx.getString(R.string.pick_calc), 0xFF4A5560, null,
+                    symbol(R.drawable.ic_calculate), true));
         }
         if (picker == null) picker = new PickerView(ctx);
         if (pickerAdded) return;
@@ -243,6 +252,15 @@ final class QuickHandle {
                 PixelFormat.TRANSLUCENT);
         wm.addView(picker, lp);
         pickerAdded = true;
+    }
+
+    private android.graphics.drawable.Drawable symbol(int res) {
+        android.graphics.drawable.Drawable d = ctx.getDrawable(res);
+        if (d != null) {
+            d = d.mutate();
+            d.setTint(Color.WHITE);
+        }
+        return d;
     }
 
     private void hidePicker() {
@@ -351,21 +369,29 @@ final class QuickHandle {
     }
 
     /** Shows the AI choices around the finger while dragging. */
+    /**
+     * The drag picker: the choices fan out from the tab. Each one is its app's icon (or a symbol on a colored
+     * disc) with its name on a small label below; the one under the finger grows and gets a ring.
+     */
     private final class PickerView extends View {
         private final Paint dim = new Paint();
-        private final Paint circle = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint disc = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint chip = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path clip = new Path();
+        private final RectF box = new RectF();
 
         PickerView(Context c) {
             super(c);
-            dim.setColor(0x66000000);
+            dim.setColor(0x80000000);
             ring.setStyle(Paint.Style.STROKE);
-            ring.setStrokeWidth(px(2));
-            ring.setColor(Color.WHITE);
+            chip.setColor(0xF2202124);
             text.setTextAlign(Paint.Align.CENTER);
-            text.setTextSize(px(15));
-            text.setFakeBoldText(true);
+            text.setTextSize(px(14));
+            text.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            text.setColor(Color.WHITE);
+            setLayerType(LAYER_TYPE_HARDWARE, null);
         }
 
         @Override
@@ -377,23 +403,61 @@ final class QuickHandle {
             float[] in = inward();
             float[] perp = {-in[1], in[0]};
             float[] ang = angles();
-            float radius = targets.size() > 3 ? px(180) : px(150);
+            float radius = targets.size() > 3 ? px(184) : px(156);
+            Paint.FontMetrics fm = text.getFontMetrics();
             for (int i = 0; i < targets.size() && i < ang.length; i++) {
+                Item it = targets.get(i);
                 double a = Math.toRadians(ang[i]);
                 float vx = (float) (in[0] * Math.cos(a) + perp[0] * Math.sin(a));
                 float vy = (float) (in[1] * Math.cos(a) + perp[1] * Math.sin(a));
                 float x = ax + vx * radius, y = ay + vy * radius;
                 boolean on = i == selected;
-                float r = on ? px(48) : px(38);
-                int col = targets.get(i).color;
-                // Selected: full brand color with a white ring; others: slightly faded.
-                circle.setColor(on ? col : (col & 0x00FFFFFF) | 0xB3000000);
-                c.drawCircle(x, y, r, circle);
-                ring.setStrokeWidth(on ? px(4) : px(1.5f));
-                ring.setColor(on ? Color.WHITE : 0x80FFFFFF);
-                c.drawCircle(x, y, r, ring);
-                text.setColor(Color.WHITE);
-                c.drawText(targets.get(i).label, x, y + px(5), text);
+                boolean faded = selected >= 0 && !on;
+                float r = on ? px(36) : px(30);
+                int alpha = faded ? 150 : 255;
+
+                // The icon: a full app icon clipped to a circle, or a white symbol on the item's color.
+                if (it.symbol || it.icon == null) {
+                    disc.setColor(it.color);
+                    disc.setAlpha(alpha);
+                    c.drawCircle(x, y, r, disc);
+                    if (it.icon != null) {
+                        int s2 = Math.round(r * 0.55f);
+                        it.icon.setBounds(Math.round(x - s2), Math.round(y - s2), Math.round(x + s2), Math.round(y + s2));
+                        it.icon.setAlpha(alpha);
+                        it.icon.draw(c);
+                    } else {
+                        text.setAlpha(alpha);
+                        c.drawText(it.label.substring(0, 1), x, y - (fm.ascent + fm.descent) / 2, text);
+                    }
+                } else {
+                    c.save();
+                    clip.reset();
+                    clip.addCircle(x, y, r, Path.Direction.CW);
+                    c.clipPath(clip);
+                    // Adaptive icons keep a margin around the artwork: draw a little larger to fill the circle.
+                    float big = r * 1.18f;
+                    it.icon.setBounds(Math.round(x - big), Math.round(y - big), Math.round(x + big), Math.round(y + big));
+                    it.icon.setAlpha(alpha);
+                    it.icon.draw(c);
+                    c.restore();
+                }
+                if (on) {
+                    ring.setStrokeWidth(px(3));
+                    ring.setColor(Color.WHITE);
+                    c.drawCircle(x, y, r + px(5), ring);
+                }
+
+                // The name on a dark label under the icon.
+                text.setAlpha(alpha);
+                float tw = text.measureText(it.label);
+                float ly = y + r + px(on ? 22 : 18);
+                float ph = px(12), pv = px(5);
+                box.set(x - tw / 2 - ph, ly + fm.ascent - pv, x + tw / 2 + ph, ly + fm.descent + pv);
+                chip.setAlpha(faded ? 170 : 242);
+                c.drawRoundRect(box, box.height() / 2, box.height() / 2, chip);
+                c.drawText(it.label, x, ly, text);
+                text.setAlpha(255);
             }
         }
     }

@@ -39,7 +39,7 @@
             android:launchMode="singleTask"
             android:taskAffinity="com.darkachli.screenask.translate"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
-            android:theme="@style/CaptureTheme" />
+            android:theme="@style/Theme.ScreenAsk.Overlay" />
 
         <activity
             android:name=".CaptureActivity"

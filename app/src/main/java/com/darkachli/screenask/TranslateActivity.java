@@ -1,7 +1,6 @@
 package com.darkachli.screenask;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -81,7 +80,7 @@ public class TranslateActivity extends Activity {
     private String detected;    // language found by detection
     private final List<Word> words = new ArrayList<>(); // every word shown, in reading order (empty = not built yet)
     private int selA = -1, selB = -1; // the selected words, first and last (-1 = nothing selected)
-    private TextView copyChip;
+    private com.google.android.material.button.MaterialButton copyChip;
     private int run;            // counts translation runs, so a late answer from an older run is ignored
 
     /** Languages written in Latin script: the only ones the on-device reader can read. */
@@ -91,7 +90,10 @@ public class TranslateActivity extends Activity {
             "tl", "tr", "vi"));
 
     private ShotView view;
-    private TextView status, original, srcBtn, tgtBtn;
+    private TextView status;
+    private com.google.android.material.button.MaterialButton original, srcBtn, tgtBtn;
+    private com.google.android.material.progressindicator.CircularProgressIndicator spinner;
+    private LinearLayout statusBox;
     private TextRecognizer recognizer;
     private LanguageIdentifier identifier;
     private Translator translator;
@@ -149,6 +151,7 @@ public class TranslateActivity extends Activity {
 
     @Override
     protected void onCreate(Bundle state) {
+        Ui.prepare(this);
         super.onCreate(state);
         Bitmap b = pending;
         area = pendingArea;
@@ -166,47 +169,87 @@ public class TranslateActivity extends Activity {
         view = new ShotView(this);
         root.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
+        // A floating Material toolbar: from-language, to-language, original/translation, copy all, close.
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(dp(6), dp(4), dp(6), dp(4));
-        bar.setBackground(pill(0xEE202124));
+        bar.setPaddingRelative(dp(8), dp(4), dp(4), dp(4));
+        GradientDrawable barBg = new GradientDrawable();
+        barBg.setColor(Ui.color(this, com.google.android.material.R.attr.colorSurfaceContainerHigh));
+        barBg.setCornerRadius(dp(28));
+        bar.setBackground(barBg);
         bar.setElevation(dp(6));
-        srcBtn = barButton("", v -> pickSource());
-        tgtBtn = barButton("", v -> pickTarget());
-        TextView arrow = barButton(getResources().getConfiguration().getLayoutDirection() == View.LAYOUT_DIRECTION_RTL
-                ? "←" : "→", null);
-        arrow.setPadding(dp(2), dp(8), dp(2), dp(8));
-        original = barButton(getString(R.string.tl_original), v -> {
+        srcBtn = Ui.button(this, Ui.PLAIN, "", v -> pickSource());
+        tgtBtn = Ui.button(this, Ui.PLAIN, "", v -> pickTarget());
+        for (com.google.android.material.button.MaterialButton m : new com.google.android.material.button.MaterialButton[]{srcBtn, tgtBtn}) {
+            m.setIconResource(R.drawable.ic_arrow_drop_down);
+            m.setIconGravity(com.google.android.material.button.MaterialButton.ICON_GRAVITY_TEXT_END);
+            m.setIconPadding(dp(2));
+            m.setTextColor(Ui.onSurface(this));
+            m.setIconTint(android.content.res.ColorStateList.valueOf(Ui.onSurfaceVariant(this)));
+        }
+        android.widget.ImageView arrow = new android.widget.ImageView(this);
+        arrow.setImageResource(R.drawable.ic_arrow_forward);
+        arrow.setColorFilter(Ui.onSurfaceVariant(this));
+        arrow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        original = Ui.button(this, Ui.PLAIN, getString(R.string.tl_original), v -> {
             clearSelection();
             showOriginal = !showOriginal;
             words.clear();
             original.setText(showOriginal ? R.string.tl_translated : R.string.tl_original);
             view.invalidate();
         });
-        bar.addView(srcBtn);
-        bar.addView(arrow);
-        bar.addView(tgtBtn);
-        bar.addView(original);
-        bar.addView(barButton(getString(R.string.tl_copy), v -> copyAll()));
-        bar.addView(barButton("✕", v -> finish()));
+        com.google.android.material.button.MaterialButton copyAllBtn = Ui.button(this, Ui.PLAIN,
+                getString(R.string.tl_copy), v -> copyAll());
+        copyAllBtn.setIconResource(R.drawable.ic_content_copy);
+        com.google.android.material.button.MaterialButton close = Ui.button(this, Ui.ICON, "", v -> finish());
+        close.setIconResource(R.drawable.ic_close);
+        close.setContentDescription(getString(R.string.tl_close));
+        close.setIconTint(android.content.res.ColorStateList.valueOf(Ui.onSurfaceVariant(this)));
+        View divider = new View(this);
+        divider.setBackgroundColor(Ui.color(this, com.google.android.material.R.attr.colorOutlineVariant));
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(dp(1), dp(24));
+        dlp.setMarginStart(dp(4));
+        dlp.setMarginEnd(dp(4));
+        bar.addView(srcBtn, Ui.wrap());
+        bar.addView(arrow, new LinearLayout.LayoutParams(dp(18), dp(18)));
+        bar.addView(tgtBtn, Ui.wrap());
+        bar.addView(divider, dlp);
+        bar.addView(original, Ui.wrap());
+        bar.addView(copyAllBtn, Ui.wrap());
+        bar.addView(close, Ui.wrap());
         FrameLayout.LayoutParams barLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         root.addView(bar, barLp);
 
-        status = new TextView(this);
-        status.setTextColor(Color.WHITE);
-        status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        status.setPadding(dp(18), dp(10), dp(18), dp(10));
-        status.setBackground(pill(0xEE202124));
-        status.setElevation(dp(6));
+        // Progress and messages, like a Material snackbar.
+        statusBox = new LinearLayout(this);
+        statusBox.setGravity(Gravity.CENTER_VERTICAL);
+        statusBox.setPaddingRelative(dp(16), dp(12), dp(20), dp(12));
+        GradientDrawable stBg = new GradientDrawable();
+        stBg.setColor(Ui.color(this, com.google.android.material.R.attr.colorSurfaceInverse));
+        stBg.setCornerRadius(dp(8));
+        statusBox.setBackground(stBg);
+        statusBox.setElevation(dp(6));
+        spinner = new com.google.android.material.progressindicator.CircularProgressIndicator(this);
+        spinner.setIndeterminate(true);
+        spinner.setIndicatorSize(dp(20));
+        spinner.setTrackThickness(dp(2));
+        spinner.setIndicatorColor(Ui.color(this, com.google.android.material.R.attr.colorPrimaryInverse));
+        LinearLayout.LayoutParams splp = Ui.wrap();
+        splp.setMarginEnd(dp(14));
+        statusBox.addView(spinner, splp);
+        status = Ui.text(this, com.google.android.material.R.style.TextAppearance_Material3_BodyMedium, "",
+                Ui.color(this, com.google.android.material.R.attr.colorOnSurfaceInverse));
+        status.setMaxWidth(dp(520));
+        statusBox.addView(status);
         FrameLayout.LayoutParams stLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        root.addView(status, stLp);
+        root.addView(statusBox, stLp);
 
-        copyChip = barButton(getString(R.string.tl_copy_sel), v -> copySelection());
-        copyChip.setBackground(pill(0xEE202124));
-        copyChip.setElevation(dp(8));
+        copyChip = Ui.button(this, Ui.FILLED, getString(R.string.tl_copy_sel), v -> copySelection());
+        copyChip.setIconResource(R.drawable.ic_content_copy);
+        copyChip.setElevation(dp(6));
         copyChip.setVisibility(View.GONE);
         root.addView(copyChip, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.LEFT));
@@ -223,7 +266,7 @@ public class TranslateActivity extends Activity {
             barLp.topMargin = top + dp(10);
             stLp.bottomMargin = bottom + dp(24);
             bar.setLayoutParams(barLp);
-            status.setLayoutParams(stLp);
+            statusBox.setLayoutParams(stLp);
             return insets;
         });
         setContentView(root);
@@ -262,9 +305,15 @@ public class TranslateActivity extends Activity {
         return t;
     }
 
+    /** Shows a message at the bottom; work in progress gets a spinner. null hides it. */
     private void setStatus(String s) {
+        setStatus(s, false);
+    }
+
+    private void setStatus(String s, boolean busy) {
         status.setText(s);
-        status.setVisibility(s == null ? View.GONE : View.VISIBLE);
+        spinner.setVisibility(busy ? View.VISIBLE : View.GONE);
+        statusBox.setVisibility(s == null ? View.GONE : View.VISIBLE);
     }
 
     /** The language's name in the user's language, e.g. "French" or "الفرنسية". */
@@ -280,8 +329,8 @@ public class TranslateActivity extends Activity {
         if (source != null) src = langName(source);
         else if (detected != null) src = getString(R.string.tl_auto_found, langName(detected));
         else src = getString(R.string.tl_auto);
-        srcBtn.setText(src + " ▾");
-        tgtBtn.setText(langName(target) + " ▾");
+        srcBtn.setText(src);
+        tgtBtn.setText(langName(target));
     }
 
     /** All languages that can be translated into, Arabic and English first, the rest by name. */
@@ -307,7 +356,7 @@ public class TranslateActivity extends Activity {
             names[k + 1] = langName(codes.get(k));
             if (codes.get(k).equals(source)) checked = k + 1;
         }
-        new AlertDialog.Builder(this)
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.tl_from)
                 .setSingleChoiceItems(names, checked, (d, which) -> {
                     d.dismiss();
@@ -329,7 +378,7 @@ public class TranslateActivity extends Activity {
             names[k] = langName(codes.get(k));
             if (codes.get(k).equals(target)) checked = k;
         }
-        new AlertDialog.Builder(this)
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.tl_to)
                 .setSingleChoiceItems(names, checked, (d, which) -> {
                     d.dismiss();
@@ -346,7 +395,7 @@ public class TranslateActivity extends Activity {
     // ---------- Step 1: read the text on the screen ----------
 
     private void readText() {
-        setStatus(getString(R.string.tl_reading));
+        setStatus(getString(R.string.tl_reading), true);
         final Rect calc = CalculatorActivity.shownBounds;
         recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
         recognizer.process(InputImage.fromBitmap(shot, 0))
@@ -434,11 +483,11 @@ public class TranslateActivity extends Activity {
                 .setTargetLanguage(tgt)
                 .build());
         final Translator tr = translator;
-        setStatus(getString(R.string.tl_preparing));
+        setStatus(getString(R.string.tl_preparing), true);
         tr.downloadModelIfNeeded(new DownloadConditions.Builder().build())
                 .addOnSuccessListener(x -> {
                     if (tr != translator) return;
-                    setStatus(getString(R.string.tl_translating));
+                    setStatus(getString(R.string.tl_translating), true);
                     List<Task<String>> tasks = new ArrayList<>();
                     for (Block b : blocks) tasks.add(tr.translate(b.text));
                     Tasks.whenAllComplete(tasks).addOnSuccessListener(done -> {
@@ -710,8 +759,9 @@ public class TranslateActivity extends Activity {
 
         ShotView(Context c) {
             super(c);
-            highlight.setColor(0x664285F4);
-            handle.setColor(0xFF4285F4);
+            int accent = Ui.primary(TranslateActivity.this);
+            highlight.setColor((accent & 0x00FFFFFF) | 0x66000000);
+            handle.setColor(accent);
         }
 
         private float sx(MotionEvent e) {

@@ -176,13 +176,14 @@ final class Ui {
 
     // ---------- Buttons ----------
 
-    static final int FILLED = 0, TONAL = 1, OUTLINED = 2, PLAIN = 3;
+    static final int FILLED = 0, TONAL = 1, OUTLINED = 2, PLAIN = 3, ICON = 4;
 
     static MaterialButton button(Context c, int kind, CharSequence label, View.OnClickListener l) {
         Context themed = c;
         if (kind == TONAL) themed = new ContextThemeWrapper(c, R.style.ThemeOverlay_ScreenAsk_TonalButton);
         else if (kind == OUTLINED) themed = new ContextThemeWrapper(c, R.style.ThemeOverlay_ScreenAsk_OutlinedButton);
         else if (kind == PLAIN) themed = new ContextThemeWrapper(c, R.style.ThemeOverlay_ScreenAsk_TextButton);
+        else if (kind == ICON) themed = new ContextThemeWrapper(c, R.style.ThemeOverlay_ScreenAsk_IconButton);
         MaterialButton b = new MaterialButton(themed);
         b.setText(label);
         b.setAllCaps(false);

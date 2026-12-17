@@ -196,4 +196,5 @@
     <string name="ai_apps_desc">The apps you choose appear when you drag from the tab.</string>
     <string name="about_desc">ScreenAsk sends what is on your screen to the AI app you choose, and translates it in place. It has no servers and collects no data.</string>
     <string name="about_version">Version %1$s</string>
+    <string name="tl_close">Close</string>
 </resources>
