@@ -162,5 +162,6 @@
     <string name="tl_auto_pick">كشف اللغة تلقائيًا</string>
     <string name="tl_from">الترجمة من</string>
     <string name="tl_to">الترجمة إلى</string>
-    <string name="tl_tap_hint">اضغط على أي ترجمة لنسخها</string>
+    <string name="tl_tap_hint">اضغط على فقرة، أو اضغط مطوّلًا على كلمة، لتحديد النص</string>
+    <string name="tl_copy_sel">نسخ</string>
 </resources>

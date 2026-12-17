@@ -162,5 +162,6 @@
     <string name="tl_auto_pick">Detect language automatically</string>
     <string name="tl_from">Translate from</string>
     <string name="tl_to">Translate into</string>
-    <string name="tl_tap_hint">Tap any translation to copy it</string>
+    <string name="tl_tap_hint">Tap a paragraph, or long-press a word, to select text</string>
+    <string name="tl_copy_sel">Copy</string>
 </resources>
