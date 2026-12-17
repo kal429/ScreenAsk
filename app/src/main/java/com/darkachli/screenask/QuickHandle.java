@@ -5,6 +5,7 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.os.Handler;
 import android.os.Looper;
@@ -15,6 +16,7 @@ import android.view.View;
 import android.view.WindowManager;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -53,6 +55,7 @@ final class QuickHandle {
     static final int POS_BOTTOM = 0, POS_RIGHT = 1, POS_LEFT = 2;
 
     private static final long LONG_PRESS_MS = 400;
+    private static final int SIZE_DP = 44;
 
     private final Context ctx;
     private final WindowManager wm;
@@ -102,8 +105,10 @@ final class QuickHandle {
     private void add() {
         handle = new HandleView(ctx);
         boolean bottom = pos == POS_BOTTOM;
+        // A square you can see and hit easily. On the side edges it also switches off the system's
+        // back swipe where it sits, so touching it never goes back.
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
-                bottom ? px(120) : px(28), bottom ? px(28) : px(120),
+                px(SIZE_DP), px(SIZE_DP),
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
                         | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
@@ -244,30 +249,33 @@ final class QuickHandle {
 
     // ---------- Views ----------
 
-    /** A small pill, visible on light and dark screens. */
+    /** A white square with a dark edge, visible on light and dark screens. */
     private final class HandleView extends View {
         private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);
 
         HandleView(Context c) {
             super(c);
-            fill.setColor(0xCCFFFFFF);
+            fill.setColor(0xEEFFFFFF);
             edge.setStyle(Paint.Style.STROKE);
-            edge.setStrokeWidth(px(1));
-            edge.setColor(0x99000000);
+            edge.setStrokeWidth(px(1.5f));
+            edge.setColor(0xB3000000);
             setContentDescription(c.getString(R.string.app_name));
         }
 
         @Override
+        protected void onLayout(boolean changed, int l, int t, int r, int b) {
+            super.onLayout(changed, l, t, r, b);
+            // The whole square is ours: the system back swipe does not start here.
+            setSystemGestureExclusionRects(Collections.singletonList(new Rect(0, 0, r - l, b - t)));
+        }
+
+        @Override
         protected void onDraw(Canvas c) {
-            float w = getWidth(), h = getHeight();
-            boolean horizontal = w > h;
-            float len = px(56), thick = px(6);
-            RectF r = horizontal
-                    ? new RectF((w - len) / 2, (h - thick) / 2, (w + len) / 2, (h + thick) / 2)
-                    : new RectF((w - thick) / 2, (h - len) / 2, (w + thick) / 2, (h + len) / 2);
-            c.drawRoundRect(r, thick / 2, thick / 2, fill);
-            c.drawRoundRect(r, thick / 2, thick / 2, edge);
+            float inset = px(4);
+            RectF r = new RectF(inset, inset, getWidth() - inset, getHeight() - inset);
+            c.drawRoundRect(r, px(7), px(7), fill);
+            c.drawRoundRect(r, px(7), px(7), edge);
         }
     }
 
