@@ -24,6 +24,7 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:theme="@style/Theme.ScreenAsk"
             android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -53,6 +54,7 @@
         <activity
             android:name=".SetupActivity"
             android:exported="false"
+            android:theme="@style/Theme.ScreenAsk"
             android:label="@string/app_name" />
 
         <activity

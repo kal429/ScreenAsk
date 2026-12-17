@@ -72,6 +72,8 @@ android {
 }
 
 dependencies {
+    // Material 3 components and colours for the setup and settings screens.
+    implementation "com.google.android.material:material:1.12.0"
     // On-device translation in place: read the text, find its language, translate it.
     implementation "com.google.mlkit:text-recognition:16.0.1"
     implementation "com.google.mlkit:language-id:17.0.6"

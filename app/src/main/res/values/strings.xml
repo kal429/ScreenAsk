@@ -4,26 +4,17 @@
     <string name="author">by MHD Eyad Darkachli</string>
 
     <string name="how_title">How to use</string>
-    <string name="how_desc">ScreenAsk adds a small handle at the bottom of the screen.\n• Drag from it: Claude, Gemini and ChatGPT appear. Release on one to send the whole screen to it at once.\n• Tap or long-press it: ScreenAsk opens, where you can drag a box around part of the screen, type a message, and choose the app.\n\nYou can also open ScreenAsk with the two-finger swipe, the floating button, the volume keys or the Quick Settings tile.\n\nThe first send to an app starts a new chat. Later sends go to that same chat for 24 hours, then a new chat starts.</string>
 
-    <string name="setup_title">Setup</string>
-    <string name="step_a11y">1. Turn on ScreenAsk in Accessibility</string>
-    <string name="step_a11y_desc">Settings › Accessibility › Installed apps › ScreenAsk › On. This adds the floating button and allows auto-send. If the switch is greyed out: open App info, tap ⋮ at the top, choose “Allow restricted settings”, then try again.</string>
     <string name="step_shortcut">How to open ScreenAsk: tap the button below, then Installed apps › ScreenAsk › “ScreenAsk shortcut”, and choose “Swipe up with 2 fingers” (gesture navigation), the floating button, or holding both volume keys. You can also add the ScreenAsk tile to Quick Settings.</string>
     <string name="btn_open_a11y">Open accessibility</string>
     <string name="btn_app_info">App info</string>
 
-    <string name="step_assistant">2. Optional: home-button long-press</string>
+    <string name="step_assistant">Home-button long-press (optional)</string>
     <string name="step_assistant_desc">Settings › Apps › Choose default apps › Digital assistant app › ScreenAsk, and turn on “Use screenshot”. On some Samsung models the long-press only opens Circle to Search, whatever you choose here. If so, use the floating button.</string>
     <string name="btn_open_assistant">Open default apps</string>
-    <string name="status_ok">✓ Done</string>
-    <string name="status_no">✗ Not done yet</string>
 
-    <string name="auto_send">Auto-send (paste the image and press Send for me)</string>
-    <string name="auto_send_hint">When off, a new chat opens with the image attached, and in the same chat the image is copied: long-press the message box and tap Paste.</string>
 
     <string name="chats_title">Daily chats</string>
-    <string name="chats_desc">Each app keeps one chat for 24 hours. Tap New chat to start a fresh one before then.</string>
     <string name="chat_active">Same chat until %1$s</string>
     <string name="chat_none">The next send starts a new chat</string>
     <string name="chat_not_installed">Not installed</string>
@@ -54,7 +45,6 @@
     <string name="a11y_label">ScreenAsk</string>
     <string name="a11y_desc">Adds a button that takes a screenshot and sends it to Claude, Gemini or ChatGPT. With auto-send on, it also pastes the image and presses Send in those three apps, only for a few seconds after each send.</string>
 
-    <string name="keep_same">Keep the same chat for 24 hours</string>
     <string name="chat_always_new">Every send starts a new chat</string>
     <string name="chat_use_open">Use the open chat</string>
     <string name="t_pinned">Next sends go to the chat that is open in %1$s now, for 24 hours. Open the chat you want in %1$s first if you have not.</string>
@@ -78,11 +68,8 @@
 
     <string name="s_caption_hint">Add a message (optional)</string>
     <string name="btn_open_shortcut">Choose how to open</string>
-    <string name="popup">Open the AI in a pop-up window</string>
-    <string name="popup_hint">The AI app opens as a floating window over what you were doing, instead of full screen. Works on devices with pop-up view (such as Samsung Galaxy).</string>
     <string name="handle_title">Quick handle</string>
     <string name="handle_on">Show the ScreenAsk handle</string>
-    <string name="handle_desc">Drag from the handle to send the whole screen at once: left, up or right picks the app. Tap or long-press it to open ScreenAsk. The bottom handle hides while the keyboard is open.</string>
     <string name="handle_bottom">Bottom of the screen</string>
     <string name="handle_right">Right edge</string>
     <string name="handle_left">Left edge</string>
@@ -94,14 +81,9 @@
     <string name="t_translating">Translating with %1$s…</string>
     <string name="translate_prompt_ar">ترجم كل النص الموجود في هذه الصورة إلى العربية. اكتب الترجمة فقط.</string>
     <string name="translate_prompt_en">Translate all the text in this image into English. Reply with the translation only.</string>
-    <string name="split">Open the AI in split screen</string>
-    <string name="split_hint">The screen splits in two: what you were doing on one side, the AI on the other. When on, it is used instead of the pop-up window.</string>
     <string name="tr_title">Translation</string>
-    <string name="tr_desc">Translate puts the translation right on the screen, in place of the original text, like Google Lens. It works on the device; the language pack downloads once.</string>
-    <string name="tr_ai">AI used for \"Ask AI\" and the AI method</string>
+    <string name="tr_ai">AI used for translation with the AI app</string>
     <string name="tr_lang">Translate into</string>
-    <string name="tr_lang_ar">Arabic</string>
-    <string name="tr_lang_en">English</string>
     <string name="calc_open">Open the calculator</string>
     <string name="calc_store_title">Store Ans in (STO)</string>
     <string name="calc_var_title">Insert a variable</string>
@@ -133,11 +115,11 @@
     <string name="setup_a11y_title">Permission: Accessibility</string>
     <string name="setup_a11y_disclosure">ScreenAsk uses Android\'s Accessibility service (AccessibilityService API) to work. Please read how:\n\n• It takes a screenshot of your screen only when you use a ScreenAsk shortcut (the handle, gesture, floating button or tile).\n• It shows its handle and buttons over other apps.\n• In Claude, Gemini and ChatGPT only, and only for a few seconds after you send, it reads the screen to paste your image, type your message and press Send for you.\n\nScreenAsk does not collect, store or share any data. Your screenshot goes only to the AI app you choose; a temporary copy on your device is deleted within an hour. ScreenAsk has no servers. On-screen translation reads and translates the text on your device; it downloads its language pack from Google the first time.\n\nTap “Agree and turn on”, then turn on ScreenAsk in the list.</string>
     <string name="setup_a11y_agree">Agree and turn on</string>
-    <string name="setup_a11y_restricted">If the switch is greyed out (apps installed outside the Play Store): open App info, tap ⋮ at the top, choose “Allow restricted settings”, then try again.</string>
-    <string name="setup_a11y_on">✓ ScreenAsk is turned on</string>
-    <string name="setup_a11y_off">✗ Not turned on yet</string>
+    <string name="setup_a11y_restricted">Apps installed outside the Play Store need one more step: open App info, tap the menu at the top, choose “Allow restricted settings”, then turn ScreenAsk on again.</string>
+    <string name="setup_a11y_on">ScreenAsk is on</string>
+    <string name="setup_a11y_off">ScreenAsk is off. The tab and auto-send need it.</string>
     <string name="setup_done_title">You are ready</string>
-    <string name="setup_done_body">Use the “Ask AI” tab %1$s:\n\n• Drag from it and release on an app: your whole screen is sent at once.\n• Drag to Translate to translate the screen, or to Calc for the calculator.\n• Tap it: ScreenAsk opens, so you can select part of the screen with a box and add a message.\n\nYou can change everything later in the settings.</string>
+    <string name="setup_done_body">The “Ask AI” tab is %1$s.</string>
     <string name="calc_ins">Insert mode is always on: move the cursor with ◀ ▶ and type.</string>
     <string name="calc_stat">Statistics is not available in this calculator yet.</string>
     <string name="calc_clr_memory">Clear variables and memory (A–F, X, Y, M)</string>
@@ -188,12 +170,27 @@
     <string name="setup_tr_pack_desc">Download it now so the first translation is instant and works without the internet. Otherwise it downloads the first time you translate.</string>
     <string name="setup_tr_pack_btn">Download now</string>
     <string name="setup_tr_pack_busy">Downloading…</string>
-    <string name="setup_tr_pack_ready">✓ Ready</string>
+    <string name="setup_tr_pack_ready">Language pack ready</string>
     <string name="setup_done_left">on the left edge</string>
     <string name="setup_done_right">on the right edge</string>
     <string name="setup_done_bottom">at the bottom of the screen</string>
     <string name="setup_battery_title">Keep it running</string>
     <string name="setup_battery_body">Some phones (such as Samsung) put apps to sleep to save battery, and the tab disappears. To prevent this: open App info, tap Battery, and choose Unrestricted.</string>
-    <string name="setup_battery_ok">✓ Not limited by battery saving</string>
-    <string name="setup_battery_no">✗ Battery saving may stop it</string>
+    <string name="setup_battery_ok">Battery saving will not stop it</string>
+    <string name="setup_battery_no">Battery saving may stop it</string>
+    <string name="ui_selected">Selected</string>
+    <string name="ui_not_selected">Not selected</string>
+    <string name="setup_a11y_greyed">Is the switch greyed out?</string>
+    <string name="setup_done_later">You can change all of this later in the settings.</string>
+    <string name="setup_how_send_t">Send the whole screen</string>
+    <string name="setup_how_send_d">Drag from the tab and let go on Claude, Gemini or ChatGPT.</string>
+    <string name="setup_how_tr_t">Translate the screen</string>
+    <string name="setup_how_tr_d">Drag from the tab to Translate. The text is translated in place.</string>
+    <string name="setup_how_tr_d_calc">Drag from the tab to Translate. The text is translated in place. Drag to Calc for the calculator.</string>
+    <string name="setup_how_tap_t">Send part of the screen</string>
+    <string name="setup_how_tap_d">Tap the tab, draw a box around what matters, and add a message.</string>
+    <string name="assist_on">ScreenAsk is the digital assistant</string>
+    <string name="assist_off">Not set as the digital assistant</string>
+    <string name="other_ways_title">Other ways to open</string>
+    <string name="about_title">About</string>
 </resources>

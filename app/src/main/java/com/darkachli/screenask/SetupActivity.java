@@ -1,7 +1,6 @@
 package com.darkachli.screenask;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.app.LocaleManager;
 import android.content.ComponentName;
 import android.content.Context;
@@ -19,19 +18,21 @@ import android.os.Bundle;
 import android.os.LocaleList;
 import android.os.PowerManager;
 import android.provider.Settings;
-import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Button;
-import android.widget.CheckBox;
-import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.RadioButton;
-import android.widget.RadioGroup;
 import android.widget.ScrollView;
-import android.widget.TextView;
+import android.widget.Toast;
 
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.button.MaterialButtonToggleGroup;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.progressindicator.LinearProgressIndicator;
+import com.google.android.material.textfield.TextInputEditText;
+import com.google.android.material.textfield.TextInputLayout;
 import com.google.mlkit.common.model.DownloadConditions;
 import com.google.mlkit.nl.translate.TranslateLanguage;
 import com.google.mlkit.nl.translate.Translation;
@@ -52,56 +53,59 @@ import java.util.Locale;
 public class SetupActivity extends Activity {
 
     private static final int STEPS = 8;
+    private static final int MAX_WIDTH_DP = 640;
     private int step = 0;
     private LinearLayout content;
-    private Button back, next;
-    private TextView progress;
-    private final List<CheckBox> aiBoxes = new ArrayList<>();
-    private TextView a11yStatus, batteryStatus, packStatus;
-    private EditText projectName;
+    private ScrollView scroll;
+    private MaterialButton back, next;
+    private LinearProgressIndicator progress;
+    private Ui.Options aiList;
+    private Ui.Status a11yStatus, batteryStatus, packStatus;
+    private TextInputEditText projectName;
     private Translator packTranslator;
 
     @Override
     protected void onCreate(Bundle state) {
+        Ui.prepare(this);
         super.onCreate(state);
         if (state != null) step = state.getInt("step", 0);
 
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(24), dp(32), dp(24), dp(24));
+        LinearLayout root = Ui.column(this);
+        root.setPadding(Ui.dp(this, 24), Ui.dp(this, 16), Ui.dp(this, 24), Ui.dp(this, 12));
 
-        progress = new TextView(this);
-        progress.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        root.addView(progress);
+        // Progress through the steps, instead of a "Step 4 of 8" label above the title.
+        FrameLayout top = new FrameLayout(this);
+        LinearLayout topCol = Ui.readableColumn(this, MAX_WIDTH_DP);
+        progress = new LinearProgressIndicator(this);
+        progress.setMax(STEPS);
+        progress.setTrackCornerRadius(Ui.dp(this, 4));
+        progress.setTrackThickness(Ui.dp(this, 4));
+        topCol.addView(progress);
+        top.addView(topCol, Ui.centred());
+        root.addView(top);
 
-        ScrollView sv = new ScrollView(this);
-        content = new LinearLayout(this);
-        content.setOrientation(LinearLayout.VERTICAL);
-        sv.addView(content);
-        root.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        scroll = new ScrollView(this);
+        scroll.setClipToPadding(false);
+        FrameLayout holder = new FrameLayout(this);
+        content = Ui.readableColumn(this, MAX_WIDTH_DP);
+        content.setPadding(0, Ui.dp(this, 24), 0, Ui.dp(this, 24));
+        holder.addView(content, Ui.centred());
+        scroll.addView(holder);
+        root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        LinearLayout nav = new LinearLayout(this);
+        FrameLayout bottom = new FrameLayout(this);
+        LinearLayout nav = Ui.readableColumn(this, MAX_WIDTH_DP);
         nav.setOrientation(LinearLayout.HORIZONTAL);
-        nav.setGravity(Gravity.END);
-        back = new Button(this, null, android.R.attr.borderlessButtonStyle);
-        back.setAllCaps(false);
-        back.setText(R.string.setup_back);
-        back.setOnClickListener(v -> go(step - 1));
-        next = new Button(this);
-        next.setAllCaps(false);
-        next.setOnClickListener(v -> onNext());
-        nav.addView(back);
-        nav.addView(next);
-        root.addView(nav);
+        nav.setGravity(Gravity.CENTER_VERTICAL);
+        back = Ui.button(this, Ui.PLAIN, getString(R.string.setup_back), v -> go(step - 1));
+        next = Ui.button(this, Ui.FILLED, "", v -> onNext());
+        nav.addView(back, Ui.wrap());
+        nav.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
+        nav.addView(next, Ui.wrap());
+        bottom.addView(nav, Ui.centred());
+        root.addView(bottom);
 
-        // Android 15+ draws edge to edge: keep content clear of the system bars.
-        root.setOnApplyWindowInsetsListener((v, insets) -> {
-            if (Build.VERSION.SDK_INT >= 30) {
-                android.graphics.Insets in = insets.getInsets(android.view.WindowInsets.Type.systemBars());
-                v.setPadding(dp(24) + in.left, dp(16) + in.top, dp(24) + in.right, dp(16) + in.bottom);
-            }
-            return insets;
-        });
+        Ui.padForBars(root);
         setContentView(root);
         show();
     }
@@ -131,64 +135,6 @@ public class SetupActivity extends Activity {
         if (packTranslator != null) packTranslator.close();
     }
 
-    private int dp(float v) {
-        return Math.round(v * getResources().getDisplayMetrics().density);
-    }
-
-    private TextView title(int res) {
-        TextView t = new TextView(this);
-        t.setText(res);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 26);
-        t.setTypeface(Typeface.DEFAULT_BOLD);
-        t.setPadding(0, dp(12), 0, dp(12));
-        return t;
-    }
-
-    private TextView body(CharSequence s) {
-        TextView t = new TextView(this);
-        t.setText(s);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        t.setLineSpacing(0, 1.15f);
-        t.setPadding(0, dp(4), 0, dp(8));
-        return t;
-    }
-
-    private TextView subtitle(int res) {
-        TextView t = body(getString(res));
-        t.setTypeface(Typeface.DEFAULT_BOLD);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
-        t.setPadding(0, dp(18), 0, dp(4));
-        return t;
-    }
-
-    private Button button(int label, View.OnClickListener l) {
-        Button b = new Button(this);
-        b.setAllCaps(false);
-        b.setText(label);
-        b.setOnClickListener(l);
-        return b;
-    }
-
-    /** A radio group of {value, label, description (0 = none)}; calls pick with the value chosen. */
-    private RadioGroup choices(int[][] options, int current, java.util.function.IntConsumer pick) {
-        RadioGroup g = new RadioGroup(this);
-        for (int[] m : options) {
-            RadioButton rb = new RadioButton(this);
-            rb.setId(View.generateViewId());
-            rb.setTag(m[0]);
-            rb.setText(m[2] != 0 ? getString(m[1]) + "\n" + getString(m[2]) : getString(m[1]));
-            rb.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-            rb.setPadding(dp(8), dp(10), 0, dp(10));
-            g.addView(rb);
-            if (m[0] == current) g.check(rb.getId());
-        }
-        g.setOnCheckedChangeListener((group, id) -> {
-            View v = group.findViewById(id);
-            if (v != null) pick.accept((Integer) v.getTag());
-        });
-        return g;
-    }
-
     private void go(int s) {
         saveProject();
         step = Math.max(0, Math.min(STEPS - 1, s));
@@ -197,10 +143,11 @@ public class SetupActivity extends Activity {
 
     private void show() {
         content.removeAllViews();
-        aiBoxes.clear();
+        aiList = null;
         a11yStatus = batteryStatus = packStatus = null;
         projectName = null;
-        progress.setText(getString(R.string.setup_step, step + 1, STEPS));
+        progress.setProgressCompat(step + 1, true);
+        progress.setContentDescription(getString(R.string.setup_step, step + 1, STEPS));
         back.setVisibility(step == 0 ? View.INVISIBLE : View.VISIBLE);
         next.setText(step == STEPS - 1 ? R.string.setup_finish : R.string.setup_next);
         switch (step) {
@@ -229,119 +176,151 @@ public class SetupActivity extends Activity {
                 showDone();
                 break;
         }
+        scroll.scrollTo(0, 0);
+    }
+
+    private void add(View v) {
+        content.addView(v);
     }
 
     // Step 1: welcome and language
     private void showWelcome() {
-        content.addView(title(R.string.setup_welcome_title));
-        content.addView(body(getString(R.string.setup_welcome_body)));
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.mipmap.ic_launcher);
+        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(Ui.dp(this, 72), Ui.dp(this, 72));
+        llp.bottomMargin = Ui.dp(this, 16);
+        content.addView(logo, llp);
+        add(Ui.headline(this, getString(R.string.setup_welcome_title)));
+        add(Ui.body(this, getString(R.string.setup_welcome_body)));
         if (Build.VERSION.SDK_INT >= 33) {
-            content.addView(body(getString(R.string.language)));
-            LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            row.addView(langButton(R.string.lang_en, "en"));
-            row.addView(langButton(R.string.lang_ar, "ar"));
-            content.addView(row);
+            add(Ui.section(this, getString(R.string.language)));
+            MaterialButtonToggleGroup group = new MaterialButtonToggleGroup(this);
+            group.setSingleSelection(true);
+            group.setSelectionRequired(true);
+            String current = getResources().getConfiguration().getLocales().get(0).getLanguage();
+            MaterialButton en = Ui.button(this, Ui.OUTLINED, getString(R.string.lang_en), null);
+            MaterialButton ar = Ui.button(this, Ui.OUTLINED, getString(R.string.lang_ar), null);
+            en.setId(View.generateViewId());
+            ar.setId(View.generateViewId());
+            group.addView(en);
+            group.addView(ar);
+            group.check(current.equals("ar") ? ar.getId() : en.getId());
+            group.addOnButtonCheckedListener((g, id, checked) -> {
+                if (!checked) return;
+                LocaleManager lm = getSystemService(LocaleManager.class);
+                if (lm != null) lm.setApplicationLocales(new LocaleList(Locale.forLanguageTag(id == ar.getId() ? "ar" : "en")));
+            });
+            add(group);
         }
-    }
-
-    private Button langButton(int label, String tag) {
-        return button(label, v -> {
-            LocaleManager lm = getSystemService(LocaleManager.class);
-            if (lm != null) lm.setApplicationLocales(new LocaleList(Locale.forLanguageTag(tag)));
-        });
     }
 
     // Step 2: which AI apps
     private void showAis() {
-        content.addView(title(R.string.setup_ai_title));
-        content.addView(body(getString(R.string.setup_ai_body)));
+        add(Ui.headline(this, getString(R.string.setup_ai_title)));
+        add(Ui.body(this, getString(R.string.setup_ai_body)));
+        aiList = new Ui.Options(this, true);
         for (AiTarget t : AiTarget.values()) {
-            CheckBox cb = new CheckBox(this);
-            cb.setTag(t);
-            cb.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
-            cb.setPadding(dp(8), dp(10), 0, dp(10));
             boolean installed = Dispatcher.isInstalled(this, t);
-            cb.setText(installed ? t.label : t.label + " — " + getString(R.string.chat_not_installed));
-            cb.setEnabled(installed);
-            cb.setChecked(installed && Store.aiEnabled(this, t));
-            content.addView(cb);
-            aiBoxes.add(cb);
+            aiList.add(t.ordinal(), t.label, installed ? null : getString(R.string.chat_not_installed),
+                    Ui.appIcon(this, t), installed);
+            aiList.check(t.ordinal(), installed && Store.aiEnabled(this, t));
         }
+        add(aiList);
     }
 
     // Step 3: how the AI opens
     private void showMode() {
-        content.addView(title(R.string.setup_mode_title));
-        content.addView(body(getString(R.string.setup_mode_body)));
-        content.addView(choices(new int[][]{
-                {1, R.string.setup_mode_popup, R.string.setup_mode_popup_desc},
-                {0, R.string.setup_mode_full, R.string.setup_mode_full_desc},
-                {2, R.string.setup_mode_split, R.string.setup_mode_split_desc}},
-                Store.openMode(this), m -> Store.setOpenMode(this, m)));
+        add(Ui.headline(this, getString(R.string.setup_mode_title)));
+        add(Ui.body(this, getString(R.string.setup_mode_body)));
+        add(new Ui.Options(this, false)
+                .add(1, getString(R.string.setup_mode_popup), getString(R.string.setup_mode_popup_desc))
+                .add(0, getString(R.string.setup_mode_full), getString(R.string.setup_mode_full_desc))
+                .add(2, getString(R.string.setup_mode_split), getString(R.string.setup_mode_split_desc))
+                .value(Store.openMode(this))
+                .onPick(m -> Store.setOpenMode(this, m)));
     }
 
     // Step 4: sending — auto-send, same chat, and Claude's "Send to" choice
     private void showSending() {
-        content.addView(title(R.string.setup_send_title));
-        content.addView(subtitle(R.string.setup_send_auto));
-        content.addView(choices(new int[][]{
-                {1, R.string.setup_send_auto_on, R.string.setup_send_auto_on_desc},
-                {0, R.string.setup_send_auto_off, R.string.setup_send_auto_off_desc}},
-                Store.autoSend(this) ? 1 : 0, v -> Store.setAutoSend(this, v == 1)));
+        add(Ui.headline(this, getString(R.string.setup_send_title)));
+        add(Ui.section(this, getString(R.string.setup_send_auto)));
+        add(new Ui.Options(this, false)
+                .add(1, getString(R.string.setup_send_auto_on), getString(R.string.setup_send_auto_on_desc))
+                .add(0, getString(R.string.setup_send_auto_off), getString(R.string.setup_send_auto_off_desc))
+                .value(Store.autoSend(this) ? 1 : 0)
+                .onPick(v -> Store.setAutoSend(this, v == 1)));
 
-        content.addView(subtitle(R.string.setup_send_chat));
-        content.addView(choices(new int[][]{
-                {1, R.string.setup_send_same, R.string.setup_send_same_desc},
-                {0, R.string.setup_send_new, R.string.setup_send_new_desc}},
-                Store.keepSameChat(this) ? 1 : 0, v -> Store.setKeepSameChat(this, v == 1)));
+        add(Ui.section(this, getString(R.string.setup_send_chat)));
+        add(new Ui.Options(this, false)
+                .add(1, getString(R.string.setup_send_same), getString(R.string.setup_send_same_desc))
+                .add(0, getString(R.string.setup_send_new), getString(R.string.setup_send_new_desc))
+                .value(Store.keepSameChat(this) ? 1 : 0)
+                .onPick(v -> Store.setKeepSameChat(this, v == 1)));
 
         if (Store.aiEnabled(this, AiTarget.CLAUDE) && Dispatcher.isInstalled(this, AiTarget.CLAUDE)) {
-            content.addView(subtitle(R.string.claude_title));
-            content.addView(body(getString(R.string.setup_send_claude)));
-            projectName = new EditText(this);
-            projectName.setHint(R.string.claude_project_hint);
-            projectName.setSingleLine(true);
-            projectName.setText(Store.claudeProject(this));
-            projectName.setEnabled(Store.claudeMode(this) == Store.CLAUDE_PROJECT);
-            content.addView(choices(new int[][]{
-                    {Store.CLAUDE_NEW, R.string.claude_new, 0},
-                    {Store.CLAUDE_PROJECT, R.string.claude_project, 0},
-                    {Store.CLAUDE_ASK, R.string.claude_ask, 0}},
-                    Store.claudeMode(this), m -> {
+            add(Ui.section(this, getString(R.string.claude_title)));
+            add(Ui.note(this, getString(R.string.setup_send_claude)));
+            final TextInputLayout field = projectField(this);
+            projectName = (TextInputEditText) field.getEditText();
+            field.setEnabled(Store.claudeMode(this) == Store.CLAUDE_PROJECT);
+            add(new Ui.Options(this, false)
+                    .add(Store.CLAUDE_NEW, getString(R.string.claude_new), null)
+                    .add(Store.CLAUDE_PROJECT, getString(R.string.claude_project), null)
+                    .add(Store.CLAUDE_ASK, getString(R.string.claude_ask), null)
+                    .value(Store.claudeMode(this))
+                    .onPick(m -> {
                         Store.setClaudeMode(this, m);
-                        projectName.setEnabled(m == Store.CLAUDE_PROJECT);
+                        field.setEnabled(m == Store.CLAUDE_PROJECT);
                     }));
-            content.addView(projectName);
+            add(field);
         }
     }
 
+    /** The outlined text field for the name of the Claude project. */
+    static TextInputLayout projectField(Context c) {
+        TextInputLayout til = new TextInputLayout(c, null,
+                com.google.android.material.R.attr.textInputOutlinedStyle);
+        til.setHint(c.getString(R.string.claude_project_hint));
+        TextInputEditText et = new TextInputEditText(til.getContext());
+        et.setSingleLine(true);
+        et.setText(Store.claudeProject(c));
+        til.addView(et);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = Ui.dp(c, 4);
+        til.setLayoutParams(lp);
+        return til;
+    }
+
     private void saveProject() {
-        if (projectName != null) Store.setClaudeProject(this, projectName.getText().toString().trim());
+        if (projectName != null && projectName.getText() != null) {
+            Store.setClaudeProject(this, projectName.getText().toString().trim());
+        }
     }
 
     // Step 5: where the "Ask AI" tab sits
     private void showHandle() {
-        content.addView(title(R.string.setup_handle_title));
-        content.addView(body(getString(R.string.setup_handle_body)));
+        add(Ui.headline(this, getString(R.string.setup_handle_title)));
+        add(Ui.body(this, getString(R.string.setup_handle_body)));
         final HandlePreview preview = new HandlePreview(this, Store.handlePos(this));
-        content.addView(choices(new int[][]{
-                {QuickHandle.POS_LEFT, R.string.handle_left, 0},
-                {QuickHandle.POS_RIGHT, R.string.handle_right, 0},
-                {QuickHandle.POS_BOTTOM, R.string.handle_bottom, 0}},
-                Store.handlePos(this), p -> {
+        add(new Ui.Options(this, false)
+                .add(QuickHandle.POS_LEFT, getString(R.string.handle_left), null)
+                .add(QuickHandle.POS_RIGHT, getString(R.string.handle_right), null)
+                .add(QuickHandle.POS_BOTTOM, getString(R.string.handle_bottom), null)
+                .value(Store.handlePos(this))
+                .onPick(p -> {
                     Store.setHandlePos(this, p);
                     AutoSendService.refreshHandle();
                     preview.setPos(p);
                 }));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(260), dp(170));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, 280), Ui.dp(this, 184));
         lp.gravity = Gravity.CENTER_HORIZONTAL;
-        lp.topMargin = dp(12);
+        lp.topMargin = Ui.dp(this, 16);
         content.addView(preview, lp);
     }
 
     /** A small drawing of a tablet with the "Ask AI" tab where it will sit. */
-    private static final class HandlePreview extends View {
+    static final class HandlePreview extends View {
         private int pos;
         private final float d;
         private final Paint frame = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -354,13 +333,14 @@ public class SetupActivity extends Activity {
             super(c);
             this.pos = pos;
             d = c.getResources().getDisplayMetrics().density;
-            frame.setColor(0xFF3C4043);
-            screen.setColor(0xFFE8EAED);
+            frame.setColor(Ui.color(c, com.google.android.material.R.attr.colorOutline));
+            screen.setColor(Ui.color(c, com.google.android.material.R.attr.colorSurfaceContainerHighest));
             tab.setColor(0xF2202124);
             ink.setColor(Color.WHITE);
             ink.setTextSize(7 * d);
             ink.setTypeface(Typeface.DEFAULT_BOLD);
             ink.setTextAlign(Paint.Align.CENTER);
+            setContentDescription(c.getString(R.string.setup_handle_title));
         }
 
         void setPos(int p) {
@@ -370,10 +350,10 @@ public class SetupActivity extends Activity {
 
         @Override
         protected void onDraw(Canvas c) {
-            float w = getWidth(), h = getHeight(), b = 8 * d;
-            c.drawRoundRect(new RectF(0, 0, w, h), 14 * d, 14 * d, frame);
+            float w = getWidth(), h = getHeight(), b = 7 * d;
+            c.drawRoundRect(new RectF(0, 0, w, h), 18 * d, 18 * d, frame);
             RectF s = new RectF(b, b, w - b, h - b);
-            c.drawRoundRect(s, 6 * d, 6 * d, screen);
+            c.drawRoundRect(s, 11 * d, 11 * d, screen);
             float len = 52 * d, dep = 17 * d, st = 2 * d;
             int[] cols = {AiTarget.CLAUDE.color, AiTarget.GEMINI.color, AiTarget.CHATGPT.color};
             RectF t;
@@ -382,7 +362,7 @@ public class SetupActivity extends Activity {
                 c.drawRoundRect(t, 6 * d, 6 * d, tab);
                 stripe.setShader(new LinearGradient(t.left, 0, t.right, 0, cols, null, Shader.TileMode.CLAMP));
                 c.drawRect(t.left + 6 * d, t.top, t.right - 6 * d, t.top + st, stripe);
-                c.drawText("✦ Ask AI", t.centerX(), t.centerY() + 3 * d, ink);
+                c.drawText("Ask AI", t.centerX(), t.centerY() + 3 * d, ink);
             } else {
                 boolean left = pos == QuickHandle.POS_LEFT;
                 t = left ? new RectF(s.left, s.centerY() - len / 2, s.left + dep, s.centerY() + len / 2)
@@ -393,7 +373,7 @@ public class SetupActivity extends Activity {
                 c.drawRect(sx, t.top + 5 * d, sx + st, t.bottom - 5 * d, stripe);
                 c.save();
                 c.rotate(left ? -90 : 90, t.centerX(), t.centerY());
-                c.drawText("✦ Ask AI", t.centerX(), t.centerY() + 3 * d, ink);
+                c.drawText("Ask AI", t.centerX(), t.centerY() + 3 * d, ink);
                 c.restore();
             }
         }
@@ -401,56 +381,65 @@ public class SetupActivity extends Activity {
 
     // Step 6: translation
     private void showTranslation() {
-        content.addView(title(R.string.setup_tr_title));
-        content.addView(subtitle(R.string.tr_mode));
-        content.addView(choices(new int[][]{
-                {0, R.string.setup_tr_device, R.string.setup_tr_device_desc},
-                {1, R.string.setup_tr_ai, R.string.setup_tr_ai_desc}},
-                Store.translateMode(this).equals("ai") ? 1 : 0,
-                m -> Store.setTranslateMode(this, m == 1 ? "ai" : "device")));
+        add(Ui.headline(this, getString(R.string.setup_tr_title)));
+        add(Ui.section(this, getString(R.string.tr_mode)));
+        add(new Ui.Options(this, false)
+                .add(0, getString(R.string.setup_tr_device), getString(R.string.setup_tr_device_desc))
+                .add(1, getString(R.string.setup_tr_ai), getString(R.string.setup_tr_ai_desc))
+                .value(Store.translateMode(this).equals("ai") ? 1 : 0)
+                .onPick(m -> Store.setTranslateMode(this, m == 1 ? "ai" : "device")));
 
-        content.addView(subtitle(R.string.tr_lang));
-        final List<String> codes = TranslateActivity.sortedLanguages(false);
-        final Button lang = button(R.string.tr_lang, null);
-        lang.setText(TranslateActivity.langName(Store.translateTarget(this)) + "  ▾");
-        lang.setOnClickListener(v -> {
-            String[] names = new String[codes.size()];
-            int checked = 0;
-            for (int k = 0; k < codes.size(); k++) {
-                names[k] = TranslateActivity.langName(codes.get(k));
-                if (codes.get(k).equals(Store.translateTarget(this))) checked = k;
-            }
-            new AlertDialog.Builder(this)
-                    .setTitle(R.string.tl_to)
-                    .setSingleChoiceItems(names, checked, (dlg, which) -> {
-                        dlg.dismiss();
-                        String code = codes.get(which);
-                        Store.setTranslateTarget(this, code);
-                        // The AI method only knows Arabic and English.
-                        if (code.equals("ar") || code.equals("en")) Store.setTranslateLang(this, code);
-                        lang.setText(TranslateActivity.langName(code) + "  ▾");
-                        if (packStatus != null) packStatus.setText("");
-                    })
-                    .setNegativeButton(android.R.string.cancel, null)
-                    .show();
+        add(Ui.section(this, getString(R.string.tr_lang)));
+        pickTargetRow(this, content, () -> {
+            if (packStatus != null) packStatus.setVisibility(View.GONE);
         });
-        content.addView(lang);
 
-        content.addView(subtitle(R.string.setup_tr_pack));
-        content.addView(body(getString(R.string.setup_tr_pack_desc)));
-        content.addView(button(R.string.setup_tr_pack_btn, v -> downloadPack()));
-        packStatus = body("");
-        packStatus.setTypeface(Typeface.DEFAULT_BOLD);
-        content.addView(packStatus);
+        add(Ui.section(this, getString(R.string.setup_tr_pack)));
+        add(Ui.note(this, getString(R.string.setup_tr_pack_desc)));
+        add(Ui.button(this, Ui.TONAL, getString(R.string.setup_tr_pack_btn), v -> downloadPack()));
+        packStatus = new Ui.Status(this);
+        packStatus.setVisibility(View.GONE);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        slp.topMargin = Ui.dp(this, 8);
+        content.addView(packStatus, slp);
+    }
+
+    /** The "Translate into" row: shows the language, and opens the list of languages. */
+    static void pickTargetRow(Activity a, LinearLayout parent, Runnable changed) {
+        final List<String> codes = TranslateActivity.sortedLanguages(false);
+        final android.widget.TextView[] row = new android.widget.TextView[1];
+        row[0] = Ui.pickerRow(parent, a.getString(R.string.tl_to),
+                TranslateActivity.langName(Store.translateTarget(a)), v -> {
+                    String[] names = new String[codes.size()];
+                    int checked = 0;
+                    for (int k = 0; k < codes.size(); k++) {
+                        names[k] = TranslateActivity.langName(codes.get(k));
+                        if (codes.get(k).equals(Store.translateTarget(a))) checked = k;
+                    }
+                    new MaterialAlertDialogBuilder(a)
+                            .setTitle(R.string.tl_to)
+                            .setSingleChoiceItems(names, checked, (dlg, which) -> {
+                                dlg.dismiss();
+                                String code = codes.get(which);
+                                Store.setTranslateTarget(a, code);
+                                // The AI method only knows Arabic and English.
+                                if (code.equals("ar") || code.equals("en")) Store.setTranslateLang(a, code);
+                                row[0].setText(TranslateActivity.langName(code));
+                                if (changed != null) changed.run();
+                            })
+                            .setNegativeButton(android.R.string.cancel, null)
+                            .show();
+                })[1];
     }
 
     /** Downloads the English ↔ chosen language pack now, so the first translation is instant and works offline. */
     private void downloadPack() {
         String target = TranslateLanguage.fromLanguageTag(Store.translateTarget(this));
         if (target == null) target = TranslateLanguage.ARABIC;
-        final TextView st = packStatus;
+        final Ui.Status st = packStatus;
         if (target.equals(TranslateLanguage.ENGLISH)) {
-            st.setText(R.string.setup_tr_pack_ready);
+            st.set(true, getString(R.string.setup_tr_pack_ready));
             return;
         }
         if (packTranslator != null) packTranslator.close();
@@ -458,26 +447,26 @@ public class SetupActivity extends Activity {
                 .setSourceLanguage(TranslateLanguage.ENGLISH)
                 .setTargetLanguage(target)
                 .build());
-        st.setText(R.string.setup_tr_pack_busy);
+        st.neutral(getString(R.string.setup_tr_pack_busy));
         packTranslator.downloadModelIfNeeded(new DownloadConditions.Builder().build())
-                .addOnSuccessListener(x -> st.setText(R.string.setup_tr_pack_ready))
-                .addOnFailureListener(e -> st.setText(R.string.tl_no_pack));
+                .addOnSuccessListener(x -> st.set(true, getString(R.string.setup_tr_pack_ready)))
+                .addOnFailureListener(e -> st.set(false, getString(R.string.tl_no_pack)));
     }
 
     // Step 7: accessibility, with the prominent disclosure and consent
     private void showAccessibility() {
-        content.addView(title(R.string.setup_a11y_title));
-        content.addView(body(getString(R.string.setup_a11y_disclosure)));
-        a11yStatus = body("");
-        a11yStatus.setTypeface(Typeface.DEFAULT_BOLD);
-        content.addView(a11yStatus);
-        content.addView(button(R.string.setup_a11y_agree, v -> open(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))));
-        content.addView(body(getString(R.string.setup_a11y_restricted)));
-        Button info = new Button(this, null, android.R.attr.borderlessButtonStyle);
-        info.setAllCaps(false);
-        info.setText(R.string.btn_app_info);
-        info.setOnClickListener(v -> openAppInfo());
-        content.addView(info);
+        add(Ui.headline(this, getString(R.string.setup_a11y_title)));
+        add(Ui.body(this, getString(R.string.setup_a11y_disclosure)));
+        a11yStatus = new Ui.Status(this);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        slp.bottomMargin = Ui.dp(this, 12);
+        content.addView(a11yStatus, slp);
+        add(Ui.button(this, Ui.FILLED, getString(R.string.setup_a11y_agree),
+                v -> open(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))));
+        add(Ui.section(this, getString(R.string.setup_a11y_greyed)));
+        add(Ui.note(this, getString(R.string.setup_a11y_restricted)));
+        add(Ui.button(this, Ui.OUTLINED, getString(R.string.btn_app_info), v -> openAppInfo()));
         updateA11yStatus();
     }
 
@@ -493,46 +482,55 @@ public class SetupActivity extends Activity {
     }
 
     private void updateA11yStatus() {
-        a11yStatus.setText(isAccessibilityOn() ? R.string.setup_a11y_on : R.string.setup_a11y_off);
+        boolean on = isAccessibilityOn(this);
+        a11yStatus.set(on, getString(on ? R.string.setup_a11y_on : R.string.setup_a11y_off));
     }
 
-    private boolean isAccessibilityOn() {
-        String enabled = Settings.Secure.getString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+    static boolean isAccessibilityOn(Context c) {
+        String enabled = Settings.Secure.getString(c.getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
         if (enabled == null) return false;
-        ComponentName cn = new ComponentName(this, AutoSendService.class);
+        ComponentName cn = new ComponentName(c, AutoSendService.class);
         String all = enabled.toLowerCase(Locale.ROOT);
         return all.contains(cn.flattenToString().toLowerCase(Locale.ROOT))
                 || all.contains(cn.flattenToShortString().toLowerCase(Locale.ROOT));
     }
 
-    // Step 8: battery, and how to use it
+    // Step 8: how to use it, and battery
     private void showDone() {
-        content.addView(title(R.string.setup_done_title));
+        add(Ui.headline(this, getString(R.string.setup_done_title)));
         int where = Store.handlePos(this) == QuickHandle.POS_LEFT ? R.string.setup_done_left
                 : Store.handlePos(this) == QuickHandle.POS_RIGHT ? R.string.setup_done_right : R.string.setup_done_bottom;
-        content.addView(body(getString(R.string.setup_done_body, getString(where))));
+        add(Ui.body(this, getString(R.string.setup_done_body, getString(where))));
+        Ui.howRow(content, R.drawable.ic_send, getString(R.string.setup_how_send_t), getString(R.string.setup_how_send_d));
+        Ui.howRow(content, R.drawable.ic_translate, getString(R.string.setup_how_tr_t),
+                getString(BuildConfig.HAS_CALCULATOR ? R.string.setup_how_tr_d_calc : R.string.setup_how_tr_d));
+        Ui.howRow(content, R.drawable.ic_touch_app, getString(R.string.setup_how_tap_t), getString(R.string.setup_how_tap_d));
+        add(Ui.note(this, getString(R.string.setup_done_later)));
 
-        content.addView(subtitle(R.string.setup_battery_title));
-        content.addView(body(getString(R.string.setup_battery_body)));
-        batteryStatus = body("");
-        batteryStatus.setTypeface(Typeface.DEFAULT_BOLD);
-        content.addView(batteryStatus);
-        content.addView(button(R.string.btn_app_info, v -> openAppInfo()));
+        add(Ui.section(this, getString(R.string.setup_battery_title)));
+        add(Ui.note(this, getString(R.string.setup_battery_body)));
+        batteryStatus = new Ui.Status(this);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        slp.topMargin = Ui.dp(this, 4);
+        slp.bottomMargin = Ui.dp(this, 12);
+        content.addView(batteryStatus, slp);
+        add(Ui.button(this, Ui.OUTLINED, getString(R.string.btn_app_info), v -> openAppInfo()));
         updateBatteryStatus();
     }
 
     private void updateBatteryStatus() {
         PowerManager pm = getSystemService(PowerManager.class);
         boolean free = pm != null && pm.isIgnoringBatteryOptimizations(getPackageName());
-        batteryStatus.setText(free ? R.string.setup_battery_ok : R.string.setup_battery_no);
+        batteryStatus.set(free, getString(free ? R.string.setup_battery_ok : R.string.setup_battery_no));
     }
 
     private void onNext() {
-        if (step == 1) {
+        if (step == 1 && aiList != null) {
             List<AiTarget> chosen = new ArrayList<>();
-            for (CheckBox cb : aiBoxes) if (cb.isChecked()) chosen.add((AiTarget) cb.getTag());
+            for (AiTarget t : AiTarget.values()) if (aiList.isChecked(t.ordinal())) chosen.add(t);
             if (chosen.isEmpty()) {
-                android.widget.Toast.makeText(this, R.string.setup_ai_none, android.widget.Toast.LENGTH_LONG).show();
+                Toast.makeText(this, R.string.setup_ai_none, Toast.LENGTH_LONG).show();
                 return;
             }
             Store.setEnabledAis(this, chosen);

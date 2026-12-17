@@ -6,48 +6,50 @@ import android.app.role.RoleManager;
 import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Intent;
-import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.LocaleList;
 import android.provider.Settings;
 import android.text.format.DateFormat;
-import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Button;
-import android.widget.EditText;
-import android.widget.RadioButton;
-import android.widget.RadioGroup;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.Switch;
 import android.widget.TextView;
+import android.widget.Toast;
+
+import com.google.android.material.appbar.MaterialToolbar;
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.button.MaterialButtonToggleGroup;
+import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.materialswitch.MaterialSwitch;
+import com.google.android.material.textfield.TextInputEditText;
+import com.google.android.material.textfield.TextInputLayout;
 
 import java.util.Date;
 import java.util.Locale;
 
-/** Setup steps, the daily chat of each AI, and settings. */
+/** Settings: the "Ask AI" tab, sending, daily chats, Claude, translation, and the app's language. */
 public class MainActivity extends Activity {
 
-    private TextView a11yStatus;
-    private TextView assistStatus;
-    private Switch autoSwitch;
-    private Switch popupSwitch;
-    private Switch handleSwitch;
-    private Switch splitSwitch;
-    private RadioGroup trAiGroup;
-    private RadioGroup trLangGroup;
-    private RadioGroup handleGroup;
-    private Switch keepSwitch;
-    private RadioGroup claudeGroup;
-    private EditText projectName;
+    private static final int MAX_WIDTH_DP = 720;
+
+    private Ui.Status a11yStatus, assistStatus;
+    private MaterialSwitch handleSwitch, autoSwitch, keepSwitch;
+    private Ui.Options handleList, modeList, trModeList, trAiList, claudeList;
+    private TextInputLayout projectField;
     private TextView diag;
     private LinearLayout chats;
+    private boolean refreshing;
 
     @Override
     protected void onCreate(Bundle state) {
+        Ui.prepare(this);
         super.onCreate(state);
         if (!Store.setupDone(this)) {
             startActivity(new Intent(this, SetupActivity.class));
@@ -60,292 +62,240 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        refresh();
+        if (a11yStatus != null) refresh();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        saveProject();
     }
 
     private int dp(int v) {
-        return Math.round(v * getResources().getDisplayMetrics().density);
-    }
-
-    private LinearLayout vertical() {
-        LinearLayout l = new LinearLayout(this);
-        l.setOrientation(LinearLayout.VERTICAL);
-        return l;
-    }
-
-    private TextView text(CharSequence s, int sp, boolean bold) {
-        TextView t = new TextView(this);
-        t.setText(s);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
-        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
-        t.setPadding(0, dp(4), 0, dp(4));
-        return t;
-    }
-
-    private TextView header(int res) {
-        TextView t = text(getString(res), 19, true);
-        t.setPadding(0, dp(24), 0, dp(6));
-        return t;
-    }
-
-    private Button button(int res, View.OnClickListener l) {
-        Button b = new Button(this);
-        b.setText(res);
-        b.setAllCaps(false);
-        b.setOnClickListener(l);
-        return b;
-    }
-
-    private LinearLayout row(View... views) {
-        LinearLayout r = new LinearLayout(this);
-        r.setOrientation(LinearLayout.HORIZONTAL);
-        for (View v : views) r.addView(v);
-        return r;
+        return Ui.dp(this, v);
     }
 
     private View buildUi() {
+        LinearLayout root = Ui.column(this);
+        MaterialToolbar bar = new MaterialToolbar(this);
+        bar.setTitle(R.string.app_name);
+        root.addView(bar);
+
         ScrollView sv = new ScrollView(this);
-        LinearLayout root = vertical();
-        root.setPadding(dp(20), dp(24), dp(20), dp(40));
-        sv.addView(root);
+        FrameLayout holder = new FrameLayout(this);
+        LinearLayout c = Ui.readableColumn(this, MAX_WIDTH_DP);
+        c.setPadding(dp(20), dp(4), dp(20), dp(40));
+        holder.addView(c, Ui.centred());
+        sv.addView(holder);
+        root.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        Ui.padForBars(root);
 
-        root.addView(text(getString(R.string.app_name), 26, true));
-        root.addView(text(getString(R.string.author), 13, false));
-        root.addView(button(R.string.setup_again, v -> startActivity(new Intent(this, SetupActivity.class))));
+        // The one thing everything depends on: the accessibility service.
+        a11yStatus = new Ui.Status(this);
+        c.addView(a11yStatus, fullWidth(8));
+        LinearLayout a11yButtons = new LinearLayout(this);
+        a11yButtons.addView(Ui.button(this, Ui.TONAL, getString(R.string.btn_open_a11y),
+                v -> open(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))), Ui.wrap());
+        a11yButtons.addView(Ui.button(this, Ui.PLAIN, getString(R.string.btn_app_info), v -> open(new Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null)))), Ui.wrap());
+        c.addView(a11yButtons);
 
-        root.addView(header(R.string.how_title));
-        root.addView(text(getString(R.string.how_desc), 15, false));
+        // How to use
+        c.addView(Ui.section(this, getString(R.string.how_title)));
+        Ui.howRow(c, R.drawable.ic_send, getString(R.string.setup_how_send_t), getString(R.string.setup_how_send_d));
+        Ui.howRow(c, R.drawable.ic_translate, getString(R.string.setup_how_tr_t),
+                getString(BuildConfig.HAS_CALCULATOR ? R.string.setup_how_tr_d_calc : R.string.setup_how_tr_d));
+        Ui.howRow(c, R.drawable.ic_touch_app, getString(R.string.setup_how_tap_t), getString(R.string.setup_how_tap_d));
+        if (BuildConfig.HAS_CALCULATOR) {
+            c.addView(Ui.button(this, Ui.OUTLINED, getString(R.string.calc_open), v -> CalculatorActivity.open(this)), topGap(8));
+        }
 
-        // The quick handle: tap/long-press opens ScreenAsk, drag sends the screen at once.
-        root.addView(header(R.string.handle_title));
-        handleSwitch = new Switch(this);
-        handleSwitch.setText(R.string.handle_on);
-        handleSwitch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        handleSwitch.setPadding(0, dp(4), 0, dp(4));
-        handleSwitch.setOnCheckedChangeListener((b, on) -> {
+        // The "Ask AI" tab
+        c.addView(Ui.section(this, getString(R.string.handle_title)));
+        handleSwitch = Ui.switchRow(c, getString(R.string.handle_on), null, (b, on) -> {
+            if (refreshing) return;
             Store.setHandleEnabled(this, on);
             AutoSendService.refreshHandle();
         });
-        root.addView(handleSwitch);
-        root.addView(text(getString(R.string.handle_desc), 14, false));
-        handleGroup = new RadioGroup(this);
-        int[][] spots = {{QuickHandle.POS_BOTTOM, R.string.handle_bottom}, {QuickHandle.POS_RIGHT, R.string.handle_right},
-                {QuickHandle.POS_LEFT, R.string.handle_left}};
-        for (int[] sp : spots) {
-            RadioButton rb = new RadioButton(this);
-            rb.setId(View.generateViewId());
-            rb.setTag(sp[0]);
-            rb.setText(sp[1]);
-            rb.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-            handleGroup.addView(rb);
+        handleList = new Ui.Options(this, false)
+                .add(QuickHandle.POS_LEFT, getString(R.string.handle_left), null)
+                .add(QuickHandle.POS_RIGHT, getString(R.string.handle_right), null)
+                .add(QuickHandle.POS_BOTTOM, getString(R.string.handle_bottom), null)
+                .onPick(p -> {
+                    Store.setHandlePos(this, p);
+                    AutoSendService.refreshHandle();
+                });
+        c.addView(handleList, topGap(8));
+
+        // Sending
+        c.addView(Ui.section(this, getString(R.string.setup_send_title)));
+        autoSwitch = Ui.switchRow(c, getString(R.string.setup_send_auto_on), getString(R.string.setup_send_auto_on_desc),
+                (b, on) -> {
+                    if (!refreshing) Store.setAutoSend(this, on);
+                });
+        c.addView(Ui.text(this, com.google.android.material.R.style.TextAppearance_Material3_TitleMedium,
+                getString(R.string.setup_mode_title), Ui.onSurface(this)), topGap(16));
+        modeList = new Ui.Options(this, false)
+                .add(1, getString(R.string.setup_mode_popup), getString(R.string.setup_mode_popup_desc))
+                .add(0, getString(R.string.setup_mode_full), getString(R.string.setup_mode_full_desc))
+                .add(2, getString(R.string.setup_mode_split), getString(R.string.setup_mode_split_desc))
+                .onPick(m -> Store.setOpenMode(this, m));
+        c.addView(modeList, topGap(12));
+
+        // Daily chats
+        c.addView(Ui.section(this, getString(R.string.chats_title)));
+        keepSwitch = Ui.switchRow(c, getString(R.string.setup_send_same), getString(R.string.setup_send_same_desc),
+                (b, on) -> {
+                    if (refreshing) return;
+                    Store.setKeepSameChat(this, on);
+                    renderChats();
+                });
+        chats = Ui.column(this);
+        c.addView(chats, topGap(8));
+
+        // Claude
+        if (Store.aiEnabled(this, AiTarget.CLAUDE)) {
+            c.addView(Ui.section(this, getString(R.string.claude_title)));
+            c.addView(Ui.note(this, getString(R.string.claude_desc)));
+            projectField = SetupActivity.projectField(this);
+            claudeList = new Ui.Options(this, false)
+                    .add(Store.CLAUDE_NEW, getString(R.string.claude_new), null)
+                    .add(Store.CLAUDE_PROJECT, getString(R.string.claude_project), null)
+                    .add(Store.CLAUDE_ASK, getString(R.string.claude_ask), null)
+                    .onPick(m -> {
+                        Store.setClaudeMode(this, m);
+                        projectField.setEnabled(m == Store.CLAUDE_PROJECT);
+                    });
+            c.addView(claudeList, topGap(4));
+            c.addView(projectField);
+            c.addView(Ui.button(this, Ui.TONAL, getString(R.string.btn_save), v -> {
+                saveProject();
+                Toast.makeText(this, R.string.t_saved, Toast.LENGTH_SHORT).show();
+            }), topGap(8));
+            c.addView(Ui.note(this, getString(R.string.claude_note)), topGap(8));
         }
-        handleGroup.setOnCheckedChangeListener((g, id) -> {
-            View v = g.findViewById(id);
-            if (v != null && (Integer) v.getTag() != Store.handlePos(this)) {
-                Store.setHandlePos(this, (Integer) v.getTag());
-                AutoSendService.refreshHandle();
-            }
-        });
-        root.addView(handleGroup);
 
-        // Step 1: accessibility (floating button + auto-send)
-        root.addView(header(R.string.setup_title));
-        root.addView(text(getString(R.string.step_a11y), 15, true));
-        root.addView(text(getString(R.string.step_a11y_desc), 14, false));
-        a11yStatus = text("", 14, true);
-        root.addView(a11yStatus);
-        root.addView(row(
-                button(R.string.btn_open_a11y, v -> open(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))),
-                button(R.string.btn_app_info, v -> open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                        Uri.fromParts("package", getPackageName(), null))))));
-        root.addView(text(getString(R.string.step_shortcut), 14, false));
-        root.addView(button(R.string.btn_open_shortcut, v -> openShortcutSettings()));
-
-        // Step 2 (optional): home long-press as assistant
-        root.addView(text(getString(R.string.step_assistant), 15, true));
-        root.addView(text(getString(R.string.step_assistant_desc), 14, false));
-        assistStatus = text("", 14, true);
-        root.addView(assistStatus);
-        root.addView(button(R.string.btn_open_assistant, v -> openDefaultApps()));
-
-        autoSwitch = new Switch(this);
-        autoSwitch.setText(R.string.auto_send);
-        autoSwitch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        autoSwitch.setPadding(0, dp(16), 0, dp(4));
-        autoSwitch.setOnCheckedChangeListener((b, on) -> Store.setAutoSend(this, on));
-        root.addView(autoSwitch);
-        root.addView(text(getString(R.string.auto_send_hint), 14, false));
-
-        popupSwitch = new Switch(this);
-        popupSwitch.setText(R.string.popup);
-        popupSwitch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        popupSwitch.setPadding(0, dp(16), 0, dp(4));
-        popupSwitch.setOnCheckedChangeListener((b, on) -> Store.setPopup(this, on));
-        root.addView(popupSwitch);
-        root.addView(text(getString(R.string.popup_hint), 14, false));
-
-        splitSwitch = new Switch(this);
-        splitSwitch.setText(R.string.split);
-        splitSwitch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        splitSwitch.setPadding(0, dp(16), 0, dp(4));
-        splitSwitch.setOnCheckedChangeListener((b, on) -> Store.setSplit(this, on));
-        root.addView(splitSwitch);
-        root.addView(text(getString(R.string.split_hint), 14, false));
-
-        // Translation: which AI, and into which language
-        root.addView(header(R.string.tr_title));
-        root.addView(text(getString(R.string.tr_desc), 14, false));
-        root.addView(text(getString(R.string.tr_mode), 15, true));
-        RadioGroup trModeGroup = new RadioGroup(this);
-        String[][] trModes = {{"device", getString(R.string.tr_mode_device)}, {"ai", getString(R.string.tr_mode_ai)}};
-        for (String[] m : trModes) {
-            RadioButton rb = new RadioButton(this);
-            rb.setId(View.generateViewId());
-            rb.setTag(m[0]);
-            rb.setText(m[1]);
-            trModeGroup.addView(rb);
-            if (m[0].equals(Store.translateMode(this))) rb.setChecked(true);
-        }
-        trModeGroup.setOnCheckedChangeListener((g, id) -> {
-            View v = g.findViewById(id);
-            if (v != null) Store.setTranslateMode(this, (String) v.getTag());
-        });
-        root.addView(trModeGroup);
-        root.addView(text(getString(R.string.tr_ai), 15, true));
-        trAiGroup = new RadioGroup(this);
+        // Translation
+        c.addView(Ui.section(this, getString(R.string.tr_title)));
+        trModeList = new Ui.Options(this, false)
+                .add(0, getString(R.string.setup_tr_device), getString(R.string.setup_tr_device_desc))
+                .add(1, getString(R.string.setup_tr_ai), getString(R.string.setup_tr_ai_desc))
+                .onPick(m -> Store.setTranslateMode(this, m == 1 ? "ai" : "device"));
+        c.addView(trModeList);
+        LinearLayout langHolder = Ui.column(this);
+        SetupActivity.pickTargetRow(this, langHolder, null);
+        c.addView(langHolder, topGap(8));
+        c.addView(Ui.text(this, com.google.android.material.R.style.TextAppearance_Material3_TitleMedium,
+                getString(R.string.tr_ai), Ui.onSurface(this)), topGap(16));
+        trAiList = new Ui.Options(this, false).onPick(i -> Store.setTranslateAi(this, AiTarget.values()[i].key));
         for (AiTarget t : AiTarget.values()) {
-            if (!Store.aiEnabled(this, t)) continue;
-            RadioButton rb = new RadioButton(this);
-            rb.setId(View.generateViewId());
-            rb.setTag(t.key);
-            rb.setText(t.label);
-            trAiGroup.addView(rb);
+            if (Store.aiEnabled(this, t)) trAiList.add(t.ordinal(), t.label, null, Ui.appIcon(this, t), true);
         }
-        trAiGroup.setOnCheckedChangeListener((g, id) -> {
-            View v = g.findViewById(id);
-            if (v != null) Store.setTranslateAi(this, (String) v.getTag());
-        });
-        root.addView(trAiGroup);
-        root.addView(text(getString(R.string.tr_lang), 15, true));
-        trLangGroup = new RadioGroup(this);
-        String[][] langs = {{"ar", getString(R.string.tr_lang_ar)}, {"en", getString(R.string.tr_lang_en)}};
-        for (String[] l : langs) {
-            RadioButton rb = new RadioButton(this);
-            rb.setId(View.generateViewId());
-            rb.setTag(l[0]);
-            rb.setText(l[1]);
-            trLangGroup.addView(rb);
-        }
-        trLangGroup.setOnCheckedChangeListener((g, id) -> {
-            View v = g.findViewById(id);
-            if (v != null) Store.setTranslateLang(this, (String) v.getTag());
-        });
-        root.addView(trLangGroup);
+        c.addView(trAiList, topGap(12));
 
-        if (BuildConfig.HAS_CALCULATOR) {
-            root.addView(button(R.string.calc_open, v -> CalculatorActivity.open(this)));
-        }
-
-        root.addView(header(R.string.chats_title));
-        keepSwitch = new Switch(this);
-        keepSwitch.setText(R.string.keep_same);
-        keepSwitch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        keepSwitch.setPadding(0, dp(8), 0, dp(4));
-        keepSwitch.setOnCheckedChangeListener((b, on) -> {
-            Store.setKeepSameChat(this, on);
-            renderChats();
-        });
-        root.addView(keepSwitch);
-        root.addView(text(getString(R.string.chats_desc), 14, false));
-        chats = vertical();
-        root.addView(chats);
-
-        // Claude: what to pick in Claude's "Send to" sheet on the first send of a day.
-        root.addView(header(R.string.claude_title));
-        root.addView(text(getString(R.string.claude_desc), 14, false));
-        claudeGroup = new RadioGroup(this);
-        int[][] modes = {{Store.CLAUDE_NEW, R.string.claude_new}, {Store.CLAUDE_PROJECT, R.string.claude_project},
-                {Store.CLAUDE_ASK, R.string.claude_ask}};
-        for (int[] m : modes) {
-            RadioButton rb = new RadioButton(this);
-            rb.setId(View.generateViewId());
-            rb.setTag(m[0]);
-            rb.setText(m[1]);
-            rb.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-            rb.setPadding(0, dp(6), 0, dp(6));
-            claudeGroup.addView(rb);
-        }
-        claudeGroup.setOnCheckedChangeListener((g, id) -> {
-            View v = g.findViewById(id);
-            if (v != null) Store.setClaudeMode(this, (Integer) v.getTag());
-            projectName.setEnabled(Store.claudeMode(this) == Store.CLAUDE_PROJECT);
-        });
-        root.addView(claudeGroup);
-        projectName = new EditText(this);
-        projectName.setHint(R.string.claude_project_hint);
-        projectName.setSingleLine(true);
-        projectName.setOnFocusChangeListener((v, has) -> {
-            if (!has) Store.setClaudeProject(this, projectName.getText().toString());
-        });
-        root.addView(projectName);
-        root.addView(button(R.string.btn_save, v -> {
-            Store.setClaudeProject(this, projectName.getText().toString());
-            android.widget.Toast.makeText(this, R.string.t_saved, android.widget.Toast.LENGTH_SHORT).show();
-        }));
-        root.addView(text(getString(R.string.claude_note), 14, false));
+        // Other ways to open ScreenAsk
+        c.addView(Ui.section(this, getString(R.string.other_ways_title)));
+        c.addView(Ui.note(this, getString(R.string.step_shortcut)));
+        c.addView(Ui.button(this, Ui.OUTLINED, getString(R.string.btn_open_shortcut), v -> openShortcutSettings()));
+        c.addView(Ui.text(this, com.google.android.material.R.style.TextAppearance_Material3_TitleMedium,
+                getString(R.string.step_assistant), Ui.onSurface(this)), topGap(20));
+        c.addView(Ui.note(this, getString(R.string.step_assistant_desc)));
+        assistStatus = new Ui.Status(this);
+        c.addView(assistStatus, fullWidth(8));
+        c.addView(Ui.button(this, Ui.OUTLINED, getString(R.string.btn_open_assistant), v -> openDefaultApps()));
 
         // What auto-send saw the last time it could not finish.
-        root.addView(header(R.string.diag_title));
-        root.addView(text(getString(R.string.diag_desc), 14, false));
-        diag = text("", 12, false);
+        c.addView(Ui.section(this, getString(R.string.diag_title)));
+        c.addView(Ui.note(this, getString(R.string.diag_desc)));
+        diag = Ui.text(this, com.google.android.material.R.style.TextAppearance_Material3_BodySmall, "", Ui.onSurfaceVariant(this));
         diag.setTextIsSelectable(true);
-        root.addView(diag);
-        root.addView(button(R.string.diag_clear, v -> {
+        c.addView(diag, topGap(4));
+        c.addView(Ui.button(this, Ui.PLAIN, getString(R.string.diag_clear), v -> {
             Store.setDiagnostics(this, "");
             diag.setText(R.string.diag_empty);
         }));
 
+        // The app's language
         if (Build.VERSION.SDK_INT >= 33) {
-            root.addView(header(R.string.language));
-            root.addView(row(
-                    button(R.string.lang_en, v -> setLanguage("en")),
-                    button(R.string.lang_ar, v -> setLanguage("ar"))));
+            c.addView(Ui.section(this, getString(R.string.language)));
+            MaterialButtonToggleGroup group = new MaterialButtonToggleGroup(this);
+            group.setSingleSelection(true);
+            group.setSelectionRequired(true);
+            MaterialButton en = Ui.button(this, Ui.OUTLINED, getString(R.string.lang_en), null);
+            MaterialButton ar = Ui.button(this, Ui.OUTLINED, getString(R.string.lang_ar), null);
+            en.setId(View.generateViewId());
+            ar.setId(View.generateViewId());
+            group.addView(en);
+            group.addView(ar);
+            String current = getResources().getConfiguration().getLocales().get(0).getLanguage();
+            group.check(current.equals("ar") ? ar.getId() : en.getId());
+            group.addOnButtonCheckedListener((g, id, checked) -> {
+                if (checked) setLanguage(id == ar.getId() ? "ar" : "en");
+            });
+            c.addView(group);
         }
-        return sv;
+
+        c.addView(Ui.section(this, getString(R.string.about_title)));
+        c.addView(Ui.note(this, getString(R.string.author)));
+        c.addView(Ui.button(this, Ui.OUTLINED, getString(R.string.setup_again),
+                v -> startActivity(new Intent(this, SetupActivity.class))));
+        return root;
+    }
+
+    private LinearLayout.LayoutParams fullWidth(int bottomDp) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(12);
+        lp.bottomMargin = dp(bottomDp);
+        return lp;
+    }
+
+    private LinearLayout.LayoutParams topGap(int topDp) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(topDp);
+        return lp;
+    }
+
+    private void saveProject() {
+        if (projectField != null && projectField.getEditText() != null) {
+            Store.setClaudeProject(this, projectField.getEditText().getText().toString().trim());
+        }
     }
 
     private void refresh() {
-        a11yStatus.setText(isAccessibilityOn() ? R.string.status_ok : R.string.status_no);
-        assistStatus.setText(isAssistant() ? R.string.status_ok : R.string.status_no);
-        autoSwitch.setChecked(Store.autoSend(this));
-        popupSwitch.setChecked(Store.popup(this));
+        refreshing = true;
+        boolean on = SetupActivity.isAccessibilityOn(this);
+        a11yStatus.set(on, getString(on ? R.string.setup_a11y_on : R.string.setup_a11y_off));
+        boolean assist = isAssistant();
+        assistStatus.set(assist, getString(assist ? R.string.assist_on : R.string.assist_off));
         handleSwitch.setChecked(Store.handleEnabled(this));
-        splitSwitch.setChecked(Store.split(this));
-        checkByTag(trAiGroup, Store.translateAi(this));
-        checkByTag(trLangGroup, Store.translateLang(this));
-        for (int i = 0; i < handleGroup.getChildCount(); i++) {
-            View v = handleGroup.getChildAt(i);
-            if ((Integer) v.getTag() == Store.handlePos(this)) handleGroup.check(v.getId());
-        }
+        handleList.value(Store.handlePos(this));
+        autoSwitch.setChecked(Store.autoSend(this));
+        modeList.value(Store.openMode(this));
         keepSwitch.setChecked(Store.keepSameChat(this));
-        int mode = Store.claudeMode(this);
-        for (int i = 0; i < claudeGroup.getChildCount(); i++) {
-            View v = claudeGroup.getChildAt(i);
-            if ((Integer) v.getTag() == mode) claudeGroup.check(v.getId());
+        trModeList.value(Store.translateMode(this).equals("ai") ? 1 : 0);
+        trAiList.value(AiTarget.fromKey(Store.translateAi(this)).ordinal());
+        if (claudeList != null) {
+            int mode = Store.claudeMode(this);
+            claudeList.value(mode);
+            projectField.setEnabled(mode == Store.CLAUDE_PROJECT);
+            ((TextInputEditText) projectField.getEditText()).setText(Store.claudeProject(this));
         }
-        projectName.setText(Store.claudeProject(this));
-        projectName.setEnabled(mode == Store.CLAUDE_PROJECT);
         String d = Store.diagnostics(this);
         diag.setText(d.isEmpty() ? getString(R.string.diag_empty) : d);
         renderChats();
+        refreshing = false;
     }
 
+    /** One card per AI app: its icon, the state of its daily chat, and the two chat actions. */
     private void renderChats() {
         chats.removeAllViews();
         for (AiTarget t : AiTarget.values()) {
             if (!Store.aiEnabled(this, t)) continue;
             String state;
-            if (!Dispatcher.isInstalled(this, t)) {
+            boolean installed = Dispatcher.isInstalled(this, t);
+            if (!installed) {
                 state = getString(R.string.chat_not_installed);
             } else if (!Store.keepSameChat(this)) {
                 state = getString(R.string.chat_always_new);
@@ -357,43 +307,62 @@ public class MainActivity extends Activity {
             } else {
                 state = getString(R.string.chat_none);
             }
-            TextView info = text(t.label + "\n" + state, 15, false);
-            info.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            Button reset = button(R.string.chat_reset, v -> {
+
+            MaterialCardView card = new MaterialCardView(this, null,
+                    com.google.android.material.R.attr.materialCardViewOutlinedStyle);
+            card.setRadius(dp(16));
+            card.setCardElevation(0);
+            card.setStrokeColor(Ui.color(this, com.google.android.material.R.attr.colorOutlineVariant));
+            LinearLayout col = Ui.column(this);
+            col.setPaddingRelative(dp(16), dp(14), dp(8), dp(6));
+
+            LinearLayout head = new LinearLayout(this);
+            head.setGravity(Gravity.CENTER_VERTICAL);
+            Drawable icon = Ui.appIcon(this, t);
+            if (icon != null) {
+                ImageView iv = new ImageView(this);
+                iv.setImageDrawable(icon);
+                LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(40), dp(40));
+                ilp.setMarginEnd(dp(16));
+                head.addView(iv, ilp);
+            }
+            LinearLayout texts = Ui.column(this);
+            texts.addView(Ui.text(this, com.google.android.material.R.style.TextAppearance_Material3_TitleMedium,
+                    t.label, Ui.onSurface(this)));
+            texts.addView(Ui.text(this, com.google.android.material.R.style.TextAppearance_Material3_BodyMedium,
+                    state, Ui.onSurfaceVariant(this)));
+            head.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            col.addView(head);
+
+            boolean ok = installed && Store.keepSameChat(this);
+            LinearLayout actions = new LinearLayout(this);
+            actions.setGravity(Gravity.END);
+            MaterialButton reset = Ui.button(this, Ui.PLAIN, getString(R.string.chat_reset), v -> {
                 Store.endSession(this, t);
                 renderChats();
             });
-            reset.setEnabled(Store.sessionActive(this, t));
+            reset.setEnabled(ok && Store.sessionActive(this, t));
             // Pin the chat that is open in the app right now for the next 24 hours.
-            Button pin = button(R.string.chat_use_open, v -> {
+            MaterialButton pin = Ui.button(this, Ui.PLAIN, getString(R.string.chat_use_open), v -> {
                 Store.startSession(this, t);
                 renderChats();
-                android.widget.Toast.makeText(this, getString(R.string.t_pinned, t.label), android.widget.Toast.LENGTH_LONG).show();
+                Toast.makeText(this, getString(R.string.t_pinned, t.label), Toast.LENGTH_LONG).show();
             });
-            boolean ok = Dispatcher.isInstalled(this, t) && Store.keepSameChat(this);
             pin.setEnabled(ok);
-            if (!ok) reset.setEnabled(false);
-            LinearLayout buttons = vertical();
-            buttons.addView(reset);
-            buttons.addView(pin);
-            LinearLayout r = row(info, buttons);
-            r.setPadding(0, dp(6), 0, dp(6));
-            chats.addView(r);
+            actions.addView(reset, Ui.wrap());
+            actions.addView(pin, Ui.wrap());
+            col.addView(actions);
+            card.addView(col);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.bottomMargin = dp(8);
+            chats.addView(card, lp);
         }
     }
 
     private boolean isAssistant() {
         RoleManager rm = getSystemService(RoleManager.class);
         return rm != null && rm.isRoleAvailable(RoleManager.ROLE_ASSISTANT) && rm.isRoleHeld(RoleManager.ROLE_ASSISTANT);
-    }
-
-    private boolean isAccessibilityOn() {
-        String enabled = Settings.Secure.getString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
-        if (enabled == null) return false;
-        ComponentName cn = new ComponentName(this, AutoSendService.class);
-        String all = enabled.toLowerCase(Locale.ROOT);
-        return all.contains(cn.flattenToString().toLowerCase(Locale.ROOT))
-                || all.contains(cn.flattenToShortString().toLowerCase(Locale.ROOT));
     }
 
     /** The system page for ScreenAsk's shortcut (gesture, floating button or volume keys). */
@@ -407,13 +376,6 @@ public class MainActivity extends Activity {
                 .putExtra(":settings:fragment_args_key", key)
                 .putExtra(":settings:show_fragment_args", args);
         open(i);
-    }
-
-    private static void checkByTag(RadioGroup g, Object tag) {
-        for (int i = 0; i < g.getChildCount(); i++) {
-            View v = g.getChildAt(i);
-            if (tag.equals(v.getTag())) g.check(v.getId());
-        }
     }
 
     private void openDefaultApps() {

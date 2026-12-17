@@ -4,26 +4,17 @@
     <string name="author">تطوير: MHD Eyad Darkachli</string>
 
     <string name="how_title">طريقة الاستخدام</string>
-    <string name="how_desc">يضيف التطبيق مقبضًا صغيرًا أسفل الشاشة.\n• اسحب منه: يظهر Claude وGemini وChatGPT، فاترك إصبعك على أحدها لإرسال الشاشة كاملة إليه فورًا.\n• اضغط عليه أو اضغط مطولًا: يُفتح التطبيق، فتستطيع تحديد جزء من الشاشة بمربع، وكتابة رسالة، واختيار التطبيق.\n\nويمكنك أيضًا فتح التطبيق بالسحب بإصبعين، أو بالزر العائم، أو بزرَّي الصوت، أو بمربع الإعدادات السريعة.\n\nأول إرسال إلى أي تطبيق يبدأ محادثة جديدة، وما بعده يُرسَل إلى المحادثة نفسها مدة ٢٤ ساعة، ثم تبدأ محادثة جديدة.</string>
 
-    <string name="setup_title">الإعداد</string>
-    <string name="step_a11y">١. فعّل التطبيق من إعدادات إمكانية الوصول</string>
-    <string name="step_a11y_desc">الإعدادات ‹ إمكانية الوصول ‹ التطبيقات المثبتة ‹ اسأل الشاشة ‹ تشغيل. يضيف ذلك الزر العائم ويتيح الإرسال التلقائي. إذا كان المفتاح معطّلًا: افتح معلومات التطبيق، واضغط على ⋮ في الأعلى، واختر «السماح بالإعدادات المقيدة»، ثم أعد المحاولة.</string>
     <string name="step_shortcut">طريقة فتح التطبيق: اضغط على الزر أدناه، ثم التطبيقات المثبتة ‹ اسأل الشاشة ‹ «اختصار اسأل الشاشة»، واختر «السحب لأعلى بإصبعين» (في وضع التنقل بالإيماءات)، أو الزر العائم، أو الضغط مطولًا على زرَّي الصوت معًا. ويمكنك أيضًا إضافة مربع التطبيق إلى الإعدادات السريعة.</string>
     <string name="btn_open_a11y">فتح إمكانية الوصول</string>
     <string name="btn_app_info">معلومات التطبيق</string>
 
-    <string name="step_assistant">٢. اختياري: الضغط المطوّل على زر الرئيسية</string>
+    <string name="step_assistant">الضغط المطوّل على زر الرئيسية (اختياري)</string>
     <string name="step_assistant_desc">الإعدادات ‹ التطبيقات ‹ اختيار التطبيقات الافتراضية ‹ تطبيق المساعد الرقمي ‹ اسأل الشاشة، ثم فعّل «استخدام لقطة الشاشة». في بعض أجهزة سامسونج يفتح الضغط المطوّل ميزة Circle to Search فقط مهما اخترت هنا، وفي هذه الحالة استخدم الزر العائم.</string>
     <string name="btn_open_assistant">فتح التطبيقات الافتراضية</string>
-    <string name="status_ok">✓ تمّ</string>
-    <string name="status_no">✗ لم يتمّ بعد</string>
 
-    <string name="auto_send">الإرسال التلقائي (لصق الصورة والضغط على «إرسال» نيابةً عنّي)</string>
-    <string name="auto_send_hint">عند إيقافه تُفتح المحادثة الجديدة والصورة مرفقة بها، أما في المحادثة نفسها فتُنسخ الصورة، فاضغط مطولًا على خانة الرسالة واختر «لصق».</string>
 
     <string name="chats_title">المحادثات اليومية</string>
-    <string name="chats_desc">يحتفظ كل تطبيق بمحادثة واحدة مدة ٢٤ ساعة. اضغط «محادثة جديدة» لبدء محادثة أخرى قبل ذلك.</string>
     <string name="chat_active">المحادثة نفسها حتى %1$s</string>
     <string name="chat_none">الإرسال القادم يبدأ محادثة جديدة</string>
     <string name="chat_not_installed">غير مثبّت</string>
@@ -54,7 +45,6 @@
     <string name="a11y_label">اسأل الشاشة</string>
     <string name="a11y_desc">يضيف زرًا يلتقط الشاشة ويرسلها إلى Claude أو Gemini أو ChatGPT. وعند تفعيل الإرسال التلقائي، يلصق الصورة ويضغط «إرسال» في هذه التطبيقات الثلاثة فقط، ولثوانٍ معدودة بعد كل إرسال.</string>
 
-    <string name="keep_same">الاحتفاظ بالمحادثة نفسها مدة ٢٤ ساعة</string>
     <string name="chat_always_new">كل إرسال يبدأ محادثة جديدة</string>
     <string name="chat_use_open">استخدام المحادثة المفتوحة</string>
     <string name="t_pinned">سيُرسَل ما بعده إلى المحادثة المفتوحة الآن في %1$s مدة ٢٤ ساعة. افتح المحادثة التي تريدها في %1$s أولًا إن لم تفعل.</string>
@@ -78,11 +68,8 @@
 
     <string name="s_caption_hint">أضف رسالة (اختياري)</string>
     <string name="btn_open_shortcut">اختيار طريقة الفتح</string>
-    <string name="popup">فتح الذكاء الاصطناعي في نافذة منبثقة</string>
-    <string name="popup_hint">يُفتح تطبيق الذكاء الاصطناعي في نافذة عائمة فوق ما كنت تفعله بدلًا من ملء الشاشة. يعمل على الأجهزة التي تدعم العرض المنبثق (مثل أجهزة سامسونج جالاكسي).</string>
     <string name="handle_title">المقبض السريع</string>
     <string name="handle_on">إظهار مقبض التطبيق</string>
-    <string name="handle_desc">اسحب من المقبض لإرسال الشاشة كاملة فورًا: يسارًا أو أعلى أو يمينًا لاختيار التطبيق. واضغط عليه أو اضغط مطولًا لفتح التطبيق. يختفي المقبض السفلي أثناء ظهور لوحة المفاتيح.</string>
     <string name="handle_bottom">أسفل الشاشة</string>
     <string name="handle_right">الحافة اليمنى</string>
     <string name="handle_left">الحافة اليسرى</string>
@@ -94,14 +81,9 @@
     <string name="t_translating">جارٍ الترجمة عبر %1$s…</string>
     <string name="translate_prompt_ar">ترجم كل النص الموجود في هذه الصورة إلى العربية. اكتب الترجمة فقط.</string>
     <string name="translate_prompt_en">Translate all the text in this image into English. Reply with the translation only.</string>
-    <string name="split">فتح الذكاء الاصطناعي بتقسيم الشاشة</string>
-    <string name="split_hint">تنقسم الشاشة إلى نصفين: ما كنت تفعله في جهة، والذكاء الاصطناعي في الجهة الأخرى. عند تفعيله يُستخدم بدلًا من النافذة المنبثقة.</string>
     <string name="tr_title">الترجمة</string>
-    <string name="tr_desc">زر الترجمة يضع الترجمة على الشاشة نفسها مكان النص الأصلي، مثل عدسة جوجل. تعمل على الجهاز، وتُنزَّل حزمة اللغة مرة واحدة.</string>
-    <string name="tr_ai">الذكاء الاصطناعي لزر «اسأل الذكاء الاصطناعي» ولطريقة الإرسال</string>
+    <string name="tr_ai">الذكاء الاصطناعي المستخدم للترجمة</string>
     <string name="tr_lang">الترجمة إلى</string>
-    <string name="tr_lang_ar">العربية</string>
-    <string name="tr_lang_en">الإنجليزية</string>
     <string name="calc_open">فتح الحاسبة</string>
     <string name="calc_store_title">تخزين Ans في (STO)</string>
     <string name="calc_var_title">إدراج متغير</string>
@@ -133,11 +115,11 @@
     <string name="setup_a11y_title">إذن: إمكانية الوصول</string>
     <string name="setup_a11y_disclosure">يستخدم التطبيق خدمة إمكانية الوصول في أندرويد (AccessibilityService API) ليعمل. يُرجى قراءة طريقة استخدامها:\n\n• يلتقط صورة لشاشتك فقط عندما تستخدم أحد اختصارات التطبيق (المقبض أو الإيماءة أو الزر العائم أو المربع).\n• يعرض مقبضه وأزراره فوق التطبيقات الأخرى.\n• في Claude وGemini وChatGPT فقط، ولثوانٍ معدودة بعد الإرسال، يقرأ الشاشة ليلصق صورتك ويكتب رسالتك ويضغط «إرسال» نيابةً عنك.\n\nلا يجمع التطبيق أي بيانات ولا يخزنها ولا يشاركها. تذهب لقطة شاشتك فقط إلى تطبيق الذكاء الاصطناعي الذي تختاره، وتُحذف نسختها المؤقتة على جهازك خلال ساعة. ليس للتطبيق خوادم. الترجمة على الشاشة تقرأ النص وتترجمه على جهازك، وتنزّل حزمة اللغة من جوجل في المرة الأولى.\n\nاضغط «أوافق وأفعّل»، ثم فعّل التطبيق في القائمة.</string>
     <string name="setup_a11y_agree">أوافق وأفعّل</string>
-    <string name="setup_a11y_restricted">إذا كان المفتاح معطّلًا (للتطبيقات المثبتة من خارج متجر Play): افتح معلومات التطبيق، واضغط على ⋮ في الأعلى، واختر «السماح بالإعدادات المقيدة»، ثم أعد المحاولة.</string>
-    <string name="setup_a11y_on">✓ التطبيق مفعّل</string>
-    <string name="setup_a11y_off">✗ لم يُفعَّل بعد</string>
+    <string name="setup_a11y_restricted">التطبيقات المثبّتة من خارج متجر Play تحتاج خطوة إضافية: افتح معلومات التطبيق، واضغط القائمة في الأعلى، واختر «السماح بالإعدادات المقيّدة»، ثم شغّل ScreenAsk من جديد.</string>
+    <string name="setup_a11y_on">ScreenAsk يعمل</string>
+    <string name="setup_a11y_off">ScreenAsk متوقف. اللسان والإرسال التلقائي يحتاجان إليه.</string>
     <string name="setup_done_title">أصبحت جاهزًا</string>
-    <string name="setup_done_body">استخدم لسان «Ask AI» %1$s:\n\n• اسحب منه واترك إصبعك على أحد التطبيقات: تُرسَل شاشتك كاملة فورًا.\n• اسحب إلى Translate لترجمة الشاشة، أو إلى Calc للآلة الحاسبة.\n• اضغط عليه: يُفتح ScreenAsk، فتستطيع تحديد جزء من الشاشة بمربع وإضافة رسالة.\n\nيمكنك تغيير كل شيء لاحقًا من الإعدادات.</string>
+    <string name="setup_done_body">لسان «Ask AI» %1$s.</string>
     <string name="calc_ins">وضع الإدراج يعمل دائمًا: حرّك المؤشر بالسهمين ◀ ▶ ثم اكتب.</string>
     <string name="calc_stat">الإحصاء غير متاح في هذه الآلة الحاسبة بعد.</string>
     <string name="calc_clr_memory">مسح المتغيرات والذاكرة (A–F، X، Y، M)</string>
@@ -187,12 +169,27 @@
     <string name="setup_tr_pack_desc">نزّلها الآن لتكون أول ترجمة فورية وتعمل دون إنترنت. وإلا فستُنزَّل في أول مرة تترجم فيها.</string>
     <string name="setup_tr_pack_btn">نزّلها الآن</string>
     <string name="setup_tr_pack_busy">جارٍ التنزيل…</string>
-    <string name="setup_tr_pack_ready">✓ جاهزة</string>
+    <string name="setup_tr_pack_ready">حزمة اللغة جاهزة</string>
     <string name="setup_done_left">على الحافة اليسرى</string>
     <string name="setup_done_right">على الحافة اليمنى</string>
     <string name="setup_done_bottom">أسفل الشاشة</string>
     <string name="setup_battery_title">إبقاؤه يعمل</string>
     <string name="setup_battery_body">بعض الأجهزة (مثل سامسونج) تُنيم التطبيقات لتوفير البطارية، فيختفي اللسان. لمنع ذلك: افتح معلومات التطبيق، واضغط البطارية، واختر «غير مقيّد».</string>
-    <string name="setup_battery_ok">✓ لا يقيّده توفير البطارية</string>
-    <string name="setup_battery_no">✗ قد يوقفه توفير البطارية</string>
+    <string name="setup_battery_ok">لن يوقفه توفير البطارية</string>
+    <string name="setup_battery_no">قد يوقفه توفير البطارية</string>
+    <string name="ui_selected">محدد</string>
+    <string name="ui_not_selected">غير محدد</string>
+    <string name="setup_a11y_greyed">هل المفتاح باهت ولا يعمل؟</string>
+    <string name="setup_done_later">يمكنك تغيير كل هذا لاحقًا من الإعدادات.</string>
+    <string name="setup_how_send_t">إرسال الشاشة كاملة</string>
+    <string name="setup_how_send_d">اسحب من اللسان واترك إصبعك على Claude أو Gemini أو ChatGPT.</string>
+    <string name="setup_how_tr_t">ترجمة الشاشة</string>
+    <string name="setup_how_tr_d">اسحب من اللسان إلى Translate، فيُترجَم النص في مكانه.</string>
+    <string name="setup_how_tr_d_calc">اسحب من اللسان إلى Translate، فيُترجَم النص في مكانه. واسحب إلى Calc للآلة الحاسبة.</string>
+    <string name="setup_how_tap_t">إرسال جزء من الشاشة</string>
+    <string name="setup_how_tap_d">اضغط على اللسان، وارسم مربعًا حول ما يهمّك، وأضف رسالة.</string>
+    <string name="assist_on">ScreenAsk هو المساعد الرقمي</string>
+    <string name="assist_off">لم يُعيَّن مساعدًا رقميًا</string>
+    <string name="other_ways_title">طرق أخرى للفتح</string>
+    <string name="about_title">حول التطبيق</string>
 </resources>
