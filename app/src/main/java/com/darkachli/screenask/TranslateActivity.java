@@ -11,6 +11,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.drawable.GradientDrawable;
@@ -25,6 +26,7 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -55,12 +57,15 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * One-tap translation in place, like Google Lens: the screenshot stays where it is and each block of text
  * is covered by its translation, in the same spot. Reading and translating happen on the device
  * (the language pack is downloaded once). The source language is detected by itself unless the user picks one,
- * and the user picks the language to translate into (Arabic by default). Tapping a translation copies it.
+ * and the user picks the language to translate into (Arabic by default). Text can be selected and copied
+ * like in Google Lens: tap a paragraph to select it, or long-press a word and drag; two handles adjust the selection.
  */
 public class TranslateActivity extends Activity {
 
@@ -74,7 +79,9 @@ public class TranslateActivity extends Activity {
     private String target;      // language to translate into
     private String source;      // language picked by the user, or null to detect it
     private String detected;    // language found by detection
-    private Block flashed;      // the block just copied, outlined for a moment
+    private final List<Word> words = new ArrayList<>(); // every word shown, in reading order (empty = not built yet)
+    private int selA = -1, selB = -1; // the selected words, first and last (-1 = nothing selected)
+    private TextView copyChip;
     private int run;            // counts translation runs, so a late answer from an older run is ignored
 
     /** Languages written in Latin script: the only ones the on-device reader can read. */
@@ -95,6 +102,8 @@ public class TranslateActivity extends Activity {
         final Rect box;
         final String text;
         final int lines;
+        final List<Rect> elemBoxes = new ArrayList<>(); // where each word of the original is
+        final List<int[]> elemRanges = new ArrayList<>(); // where each word of the original is in text
         String translated;
         int bg = Color.WHITE, fg = Color.BLACK;
         StaticLayout layout;
@@ -104,6 +113,25 @@ public class TranslateActivity extends Activity {
             this.box = box;
             this.text = text;
             this.lines = Math.max(1, lines);
+        }
+
+        boolean showsTranslation(boolean showOriginal) {
+            return !showOriginal && translated != null;
+        }
+    }
+
+    /** One selectable word on the screen. start/end index the text the block shows. */
+    private static final class Word {
+        final int block, start, end;
+        final RectF r;
+        final boolean rtl;
+
+        Word(int block, int start, int end, RectF r, boolean rtl) {
+            this.block = block;
+            this.start = start;
+            this.end = end;
+            this.r = r;
+            this.rtl = rtl;
         }
     }
 
@@ -150,7 +178,9 @@ public class TranslateActivity extends Activity {
                 ? "←" : "→", null);
         arrow.setPadding(dp(2), dp(8), dp(2), dp(8));
         original = barButton(getString(R.string.tl_original), v -> {
+            clearSelection();
             showOriginal = !showOriginal;
+            words.clear();
             original.setText(showOriginal ? R.string.tl_translated : R.string.tl_original);
             view.invalidate();
         });
@@ -173,6 +203,13 @@ public class TranslateActivity extends Activity {
         FrameLayout.LayoutParams stLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         root.addView(status, stLp);
+
+        copyChip = barButton(getString(R.string.tl_copy_sel), v -> copySelection());
+        copyChip.setBackground(pill(0xEE202124));
+        copyChip.setElevation(dp(8));
+        copyChip.setVisibility(View.GONE);
+        root.addView(copyChip, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.LEFT));
 
         // Keep the buttons clear of the status bar and navigation bar.
         root.setOnApplyWindowInsetsListener((v, insets) -> {
@@ -319,8 +356,27 @@ public class TranslateActivity extends Activity {
                         if (r == null || tb.getText().trim().isEmpty()) continue;
                         if (area != null && !Rect.intersects(area, r)) continue;
                         if (calc != null && calc.contains(r.centerX(), r.centerY())) continue; // our own calculator
-                        // Join the lines of a block into one sentence, as it is one piece of text.
-                        Block bl = new Block(r, tb.getText().replace('\n', ' '), tb.getLines().size());
+                        // Join the lines of a block into one sentence, as it is one piece of text,
+                        // and remember where each word is so it can be selected.
+                        StringBuilder sb = new StringBuilder();
+                        List<Rect> boxes = new ArrayList<>();
+                        List<int[]> ranges = new ArrayList<>();
+                        for (Text.Line line : tb.getLines()) {
+                            for (Text.Element el : line.getElements()) {
+                                Rect eb = el.getBoundingBox();
+                                if (eb == null || el.getText().isEmpty()) continue;
+                                if (sb.length() > 0) sb.append(' ');
+                                ranges.add(new int[]{sb.length(), sb.length() + el.getText().length()});
+                                boxes.add(eb);
+                                sb.append(el.getText());
+                            }
+                        }
+                        String joined = sb.length() > 0 ? sb.toString() : tb.getText().replace('\n', ' ');
+                        Block bl = new Block(r, joined, tb.getLines().size());
+                        if (sb.length() > 0) {
+                            bl.elemBoxes.addAll(boxes);
+                            bl.elemRanges.addAll(ranges);
+                        }
                         sampleColors(bl);
                         blocks.add(bl);
                     }
@@ -394,6 +450,8 @@ public class TranslateActivity extends Activity {
                             b.layout = null;
                         }
                         showOriginal = false;
+                        clearSelection();
+                        words.clear();
                         original.setText(R.string.tl_original);
                         setStatus(getString(R.string.tl_tap_hint));
                         main.removeCallbacksAndMessages(null);
@@ -408,6 +466,8 @@ public class TranslateActivity extends Activity {
 
     /** Translate again after the user changed a language. */
     private void retranslate() {
+        clearSelection();
+        words.clear();
         detected = null;
         updateLangButtons();
         if (blocks.isEmpty()) return;
@@ -422,7 +482,7 @@ public class TranslateActivity extends Activity {
     // ---------- Actions ----------
 
     private String shownText(Block b) {
-        return !showOriginal && b.translated != null ? b.translated : b.text;
+        return b.showsTranslation(showOriginal) ? b.translated : b.text;
     }
 
     private void copy(String text) {
@@ -440,23 +500,139 @@ public class TranslateActivity extends Activity {
         if (sb.length() > 0) copy(sb.toString());
     }
 
-    /** Tapping a block copies what it shows, and outlines it for a moment. */
-    private void copyAt(float x, float y) {
-        for (int k = blocks.size() - 1; k >= 0; k--) {
-            Block b = blocks.get(k);
-            RectF r = b.drawBox != null ? b.drawBox : new RectF(b.box);
-            if (!r.contains(x, y)) continue;
-            copy(shownText(b));
-            flashed = b;
-            view.invalidate();
-            view.postDelayed(() -> {
-                if (flashed == b) {
-                    flashed = null;
-                    view.invalidate();
+    // ---------- Selecting text ----------
+
+    private static final Pattern WORD = Pattern.compile("\\S+");
+
+    /** Lists every word on the screen with its place, from the translations (or the original text). */
+    private void buildWords() {
+        words.clear();
+        Path path = new Path();
+        RectF tmp = new RectF();
+        for (int bi = 0; bi < blocks.size(); bi++) {
+            Block b = blocks.get(bi);
+            if (b.showsTranslation(showOriginal)) {
+                if (b.layout == null) buildLayout(b);
+                boolean rtl = b.layout.getParagraphDirection(0) == Layout.DIR_RIGHT_TO_LEFT;
+                Matcher m = WORD.matcher(b.translated);
+                while (m.find()) {
+                    path.reset();
+                    b.layout.getSelectionPath(m.start(), m.end(), path);
+                    path.computeBounds(tmp, true);
+                    RectF r = new RectF(tmp);
+                    r.offset(b.box.left, b.box.top);
+                    words.add(new Word(bi, m.start(), m.end(), r, rtl));
                 }
-            }, 700);
-            return;
+            } else if (!b.elemBoxes.isEmpty()) {
+                for (int k = 0; k < b.elemBoxes.size(); k++) {
+                    int[] rg = b.elemRanges.get(k);
+                    words.add(new Word(bi, rg[0], rg[1], new RectF(b.elemBoxes.get(k)), false));
+                }
+            } else {
+                words.add(new Word(bi, 0, b.text.length(), new RectF(b.box), false));
+            }
         }
+    }
+
+    /** The word under a point (screen coordinates), or -1. */
+    private int wordAt(float x, float y) {
+        if (words.isEmpty()) buildWords();
+        int slop = dp(4);
+        for (int k = 0; k < words.size(); k++) {
+            RectF r = words.get(k).r;
+            if (x >= r.left - slop && x <= r.right + slop && y >= r.top - slop && y <= r.bottom + slop) return k;
+        }
+        return -1;
+    }
+
+    /** The word closest to a point, for dragging. */
+    private int nearestWord(float x, float y) {
+        if (words.isEmpty()) buildWords();
+        int best = -1;
+        float bestD = Float.MAX_VALUE;
+        for (int k = 0; k < words.size(); k++) {
+            RectF r = words.get(k).r;
+            float dx = x < r.left ? r.left - x : x > r.right ? x - r.right : 0;
+            float dy = y < r.top ? r.top - y : y > r.bottom ? y - r.bottom : 0;
+            float d = dx * dx + dy * dy * 4; // a different line counts more than a different word
+            if (d < bestD) {
+                bestD = d;
+                best = k;
+            }
+        }
+        return best;
+    }
+
+    private boolean hasSelection() {
+        return selA >= 0 && selB >= 0;
+    }
+
+    private void select(int a, int b) {
+        selA = Math.min(a, b);
+        selB = Math.max(a, b);
+        view.invalidate();
+    }
+
+    private void clearSelection() {
+        selA = selB = -1;
+        if (copyChip != null) copyChip.setVisibility(View.GONE);
+        if (view != null) view.invalidate();
+    }
+
+    /** Selects the whole paragraph the word belongs to. */
+    private void selectBlockOf(int k) {
+        int bi = words.get(k).block, a = k, b = k;
+        while (a > 0 && words.get(a - 1).block == bi) a--;
+        while (b < words.size() - 1 && words.get(b + 1).block == bi) b++;
+        select(a, b);
+    }
+
+    private String selectedText() {
+        StringBuilder sb = new StringBuilder();
+        int k = selA;
+        while (k <= selB) {
+            Word first = words.get(k);
+            int last = k;
+            while (last + 1 <= selB && words.get(last + 1).block == first.block) last++;
+            Block b = blocks.get(first.block);
+            String t = shownText(b);
+            if (sb.length() > 0) sb.append('\n');
+            sb.append(t, first.start, Math.min(t.length(), words.get(last).end));
+            k = last + 1;
+        }
+        return sb.toString();
+    }
+
+    private void copySelection() {
+        if (!hasSelection()) return;
+        copy(selectedText());
+        clearSelection();
+    }
+
+    /** Puts the Copy button just above the selection (below it if there is no room). */
+    private void showCopyChip() {
+        if (!hasSelection()) return;
+        RectF u = new RectF(words.get(selA).r);
+        for (int k = selA + 1; k <= selB; k++) u.union(words.get(k).r);
+        int[] loc = new int[2];
+        view.getLocationOnScreen(loc);
+        copyChip.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+        int w = copyChip.getMeasuredWidth(), h = copyChip.getMeasuredHeight();
+        float x = u.centerX() - loc[0] - w / 2f;
+        float y = u.top - loc[1] - h - dp(10);
+        if (y < dp(70)) y = u.bottom - loc[1] + dp(30); // under the handles
+        x = Math.max(dp(8), Math.min(x, view.getWidth() - w - dp(8)));
+        y = Math.max(dp(8), Math.min(y, view.getHeight() - h - dp(8)));
+        copyChip.setTranslationX(x);
+        copyChip.setTranslationY(y);
+        copyChip.setVisibility(View.VISIBLE);
+    }
+
+    /** Where a selection handle sits: under the start of the first word, or under the end of the last. */
+    private float[] handlePoint(boolean start) {
+        Word w = words.get(start ? selA : selB);
+        boolean left = start != w.rtl;
+        return new float[]{left ? w.r.left : w.r.right, w.r.bottom};
     }
 
     // ---------- Drawing ----------
@@ -522,26 +698,102 @@ public class TranslateActivity extends Activity {
     /** Shows the screenshot exactly where the screen was, with the translations drawn on top. */
     private final class ShotView extends View {
         private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint outline = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint highlight = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint handle = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path path = new Path();
         private final int[] loc = new int[2];
         private float downX, downY;
+        private boolean moved, longPressed;
+        private int dragging; // 0 none, 1 start handle, 2 end handle
+        private int anchor = -1; // the word the long-press started on
+        private final Runnable longPress = this::onLongPress;
 
         ShotView(Context c) {
             super(c);
-            outline.setStyle(Paint.Style.STROKE);
-            outline.setStrokeWidth(dp(3));
-            outline.setColor(0xFF4285F4);
+            highlight.setColor(0x664285F4);
+            handle.setColor(0xFF4285F4);
+        }
+
+        private float sx(MotionEvent e) {
+            return e.getX() + loc[0];
+        }
+
+        private float sy(MotionEvent e) {
+            return e.getY() + loc[1];
+        }
+
+        private void onLongPress() {
+            if (moved) return;
+            int k = wordAt(downX, downY);
+            if (k < 0) return;
+            longPressed = true;
+            anchor = k;
+            copyChip.setVisibility(View.GONE);
+            performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+            select(k, k);
         }
 
         @Override
         public boolean onTouchEvent(MotionEvent e) {
-            if (e.getAction() == MotionEvent.ACTION_DOWN) {
-                downX = e.getX();
-                downY = e.getY();
-            } else if (e.getAction() == MotionEvent.ACTION_UP
-                    && Math.abs(e.getX() - downX) < dp(12) && Math.abs(e.getY() - downY) < dp(12)) {
-                getLocationOnScreen(loc);
-                copyAt(e.getX() + loc[0], e.getY() + loc[1]);
+            getLocationOnScreen(loc);
+            float x = sx(e), y = sy(e);
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    downX = x;
+                    downY = y;
+                    moved = longPressed = false;
+                    dragging = 0;
+                    if (hasSelection()) {
+                        float r = dp(30);
+                        float[] hs = handlePoint(true), he = handlePoint(false);
+                        float hsy = hs[1] + dp(12), hey = he[1] + dp(12);
+                        if (Math.hypot(x - he[0], y - hey) < r) dragging = 2;
+                        else if (Math.hypot(x - hs[0], y - hsy) < r) dragging = 1;
+                        if (dragging != 0) {
+                            copyChip.setVisibility(View.GONE);
+                            return true;
+                        }
+                    }
+                    postDelayed(longPress, ViewConfiguration.getLongPressTimeout());
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    if (!moved && Math.hypot(x - downX, y - downY) > dp(10)) {
+                        moved = true;
+                        if (!longPressed) removeCallbacks(longPress);
+                    }
+                    if (dragging != 0) {
+                        int k = nearestWord(x, y - dp(24)); // the finger sits under the handle
+                        if (k < 0) return true;
+                        int other = dragging == 1 ? selB : selA;
+                        if (dragging == 1 && k > other) dragging = 2;
+                        else if (dragging == 2 && k < other) dragging = 1;
+                        select(k, other);
+                    } else if (longPressed) {
+                        int k = nearestWord(x, y);
+                        if (k >= 0) select(anchor, k);
+                    }
+                    return true;
+                case MotionEvent.ACTION_UP:
+                    removeCallbacks(longPress);
+                    if (dragging != 0 || longPressed) {
+                        dragging = 0;
+                        longPressed = false;
+                        showCopyChip();
+                    } else if (!moved) {
+                        int k = wordAt(x, y);
+                        if (k >= 0) {
+                            selectBlockOf(k);
+                            showCopyChip();
+                        } else {
+                            clearSelection();
+                        }
+                    }
+                    return true;
+                case MotionEvent.ACTION_CANCEL:
+                    removeCallbacks(longPress);
+                    dragging = 0;
+                    longPressed = false;
+                    return true;
             }
             return true;
         }
@@ -564,11 +816,46 @@ public class TranslateActivity extends Activity {
                     c.restore();
                 }
             }
-            if (flashed != null) {
-                RectF r = flashed.drawBox != null && !showOriginal ? flashed.drawBox : new RectF(flashed.box);
-                c.drawRoundRect(r, dp(4), dp(4), outline);
-            }
+            if (hasSelection() && selB < words.size()) drawSelection(c);
             c.restore();
+        }
+
+        private void drawSelection(Canvas c) {
+            int k = selA;
+            while (k <= selB) {
+                Word first = words.get(k);
+                int last = k;
+                while (last + 1 <= selB && words.get(last + 1).block == first.block) last++;
+                Block b = blocks.get(first.block);
+                if (b.showsTranslation(showOriginal) && b.layout != null) {
+                    path.reset();
+                    b.layout.getSelectionPath(first.start, words.get(last).end, path);
+                    c.save();
+                    c.translate(b.box.left, b.box.top);
+                    c.drawPath(path, highlight);
+                    c.restore();
+                } else {
+                    for (int j = k; j <= last; j++) {
+                        RectF r = new RectF(words.get(j).r);
+                        r.inset(-dp(2), -dp(2));
+                        c.drawRect(r, highlight);
+                    }
+                }
+                k = last + 1;
+            }
+            drawHandle(c, handlePoint(true), true);
+            drawHandle(c, handlePoint(false), false);
+        }
+
+        /** A teardrop handle hanging under the selection's edge, its point on the edge. */
+        private void drawHandle(Canvas c, float[] p, boolean start) {
+            Word w = words.get(start ? selA : selB);
+            boolean pointLeft = start != w.rtl; // the start handle leans out to the left in left-to-right text
+            float r = dp(10);
+            float cx = pointLeft ? p[0] - r : p[0] + r, cy = p[1] + r;
+            c.drawCircle(cx, cy, r, handle);
+            c.drawRect(pointLeft ? cx : p[0], p[1], pointLeft ? p[0] : cx, cy, handle);
+            c.drawRect(p[0] - dp(1), p[1] - (w.r.height()), p[0] + dp(1), p[1], handle);
         }
     }
 }

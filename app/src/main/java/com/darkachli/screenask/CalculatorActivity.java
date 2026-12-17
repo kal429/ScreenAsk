@@ -103,9 +103,9 @@ public class CalculatorActivity extends Activity {
 
         // Each key: {label, SHIFT label (gold), ALPHA label (red), action, SHIFT action, ALPHA action}
         String[][][] fnRows = {
-                {{"▭⁄▭", "▭⌟▭⁄▭", "", "⁄", "⌟", ""}, {"√▭", "∛▭", "", "√(", "∛(", ""}, {"x²", "", "", "²", "", ""},
-                        {"x▭", "▭√▭", "", "^(", "ˣ√(", ""}, {"log", "10▭", "", "log(", "10^(", ""},
-                        {"ln", "e▭", "", "ln(", "e^(", ""}},
+                {{"⅟", "■⅟", "", "⁄", "⌟", ""}, {"√■", "∛■", "", "√(", "∛(", ""}, {"x²", "", "", "²", "", ""},
+                        {"x▴", "▴√□", "", "^(", "ˣ√(", ""}, {"log", "10▴", "", "log(", "10^(", ""},
+                        {"ln", "e▴", "", "ln(", "e^(", ""}},
                 {{"(−)", "", "A", "−", "", "A"}, {"°′″", "FACT", "B", "°", "#fact", "B"}, {"hyp", "", "C", "#hyp", "", "C"},
                         {"sin", "sin⁻¹", "D", "sin(", "asin(", "D"}, {"cos", "cos⁻¹", "E", "cos(", "acos(", "E"},
                         {"tan", "tan⁻¹", "F", "tan(", "atan(", "F"}},
@@ -216,7 +216,7 @@ public class CalculatorActivity extends Activity {
         right.setOrientation(LinearLayout.VERTICAL);
         right.addView(row(new String[][]{{"MODE", "", "", "#mode", "#setup", ""}, {"ON", "", "", "#ac", "", ""}}, false, true),
                 new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.1f));
-        right.addView(row(new String[][]{{"x⁻¹", "x!", "", "⁻¹", "!", ""}, {"log▫□", "", "", "log(", "", ""}}, false),
+        right.addView(row(new String[][]{{"x⁻¹", "x!", "", "⁻¹", "!", ""}, {"log▿□", "", "", "log(", "", ""}}, false),
                 new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         area.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
@@ -277,7 +277,7 @@ public class CalculatorActivity extends Activity {
 
         TextView key = new TextView(this);
         key.setGravity(Gravity.CENTER);
-        key.setText(round ? "" : k[0]);
+        key.setText(round ? "" : glyphs(k[0]));
         key.setTextColor(Color.WHITE);
         key.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         key.setTextSize(TypedValue.COMPLEX_UNIT_SP, numberRow ? (k[0].length() > 3 ? 15 : 21) : (k[0].length() > 4 ? 11 : 15));
@@ -309,9 +309,96 @@ public class CalculatorActivity extends Activity {
         return cell;
     }
 
+    /**
+     * Key labels draw the input slots as the real keys do, instead of with font characters that show as odd boxes:
+     * ■ a filled slot, □ an empty slot, ▴ a small raised slot (x▴ = x to the power), ▿ a small lowered slot
+     * (log▿□ = log with a base), ⅟ a fraction (a slot over a bar over a slot).
+     */
+    static CharSequence glyphs(String label) {
+        android.text.SpannableString ss = null;
+        for (int i = 0; i < label.length(); i++) {
+            int kind = "■□▴▿⅟".indexOf(label.charAt(i));
+            if (kind < 0) continue;
+            if (ss == null) ss = new android.text.SpannableString(label);
+            ss.setSpan(new SlotSpan(kind), i, i + 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        return ss != null ? ss : label;
+    }
+
+    /** Draws one input slot of a key label, sized from the label's text. */
+    private static final class SlotSpan extends android.text.style.ReplacementSpan {
+        static final int FILLED = 0, EMPTY = 1, RAISED = 2, LOWERED = 3, FRACTION = 4;
+        final int kind;
+
+        SlotSpan(int kind) {
+            this.kind = kind;
+        }
+
+        @Override
+        public int getSize(Paint p, CharSequence text, int start, int end, Paint.FontMetricsInt fm) {
+            float ts = p.getTextSize();
+            if (fm != null) {
+                Paint.FontMetricsInt f = p.getFontMetricsInt();
+                fm.ascent = f.ascent;
+                fm.descent = f.descent;
+                fm.top = f.top;
+                fm.bottom = f.bottom;
+                fm.leading = f.leading;
+            }
+            switch (kind) {
+                case RAISED:
+                case LOWERED:
+                    return Math.round(ts * 0.42f);
+                case FRACTION:
+                    return Math.round(ts * 0.62f);
+                default:
+                    return Math.round(ts * 0.62f);
+            }
+        }
+
+        @Override
+        public void draw(Canvas c, CharSequence text, int start, int end, float x, int top, int y, int bottom, Paint p) {
+            float ts = p.getTextSize();
+            Paint.Style oldStyle = p.getStyle();
+            float oldStroke = p.getStrokeWidth();
+            p.setStrokeWidth(Math.max(1f, ts * 0.07f));
+            float mid = y - ts * 0.36f; // the middle of a lowercase letter
+            switch (kind) {
+                case FILLED:
+                    square(c, p, x + ts * 0.31f, mid, ts * 0.46f, true);
+                    break;
+                case EMPTY:
+                    square(c, p, x + ts * 0.31f, mid, ts * 0.46f, false);
+                    break;
+                case RAISED:
+                    square(c, p, x + ts * 0.21f, y - ts * 0.78f, ts * 0.32f, true);
+                    break;
+                case LOWERED:
+                    square(c, p, x + ts * 0.21f, y + ts * 0.02f, ts * 0.32f, true);
+                    break;
+                case FRACTION: {
+                    float cx = x + ts * 0.31f, side = ts * 0.30f;
+                    square(c, p, cx, mid - ts * 0.30f, side, true);
+                    p.setStyle(Paint.Style.FILL);
+                    c.drawRect(cx - ts * 0.26f, mid - ts * 0.035f, cx + ts * 0.26f, mid + ts * 0.035f, p);
+                    square(c, p, cx, mid + ts * 0.30f, side, false);
+                    break;
+                }
+            }
+            p.setStyle(oldStyle);
+            p.setStrokeWidth(oldStroke);
+        }
+
+        private static void square(Canvas c, Paint p, float cx, float cy, float side, boolean filled) {
+            p.setStyle(filled ? Paint.Style.FILL : Paint.Style.STROKE);
+            float h = side / 2f, inset = filled ? 0 : p.getStrokeWidth() / 2f;
+            c.drawRect(cx - h + inset, cy - h + inset, cx + h - inset, cy + h - inset, p);
+        }
+    }
+
     private TextView small(String s, int color) {
         TextView t = new TextView(this);
-        t.setText(s);
+        t.setText(glyphs(s));
         t.setTextColor(color);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9);
         t.setSingleLine(true);
