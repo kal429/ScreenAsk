@@ -54,7 +54,7 @@
     <string name="claude_new">New chat (taps “New session”)</string>
     <string name="claude_project">Newest chat in a project</string>
     <string name="claude_ask">Let me choose each time</string>
-    <string name="claude_project_hint">Project name, exactly as Claude shows it (e.g. Math homework)</string>
+    <string name="claude_project_hint">Project name, exactly as Claude shows it (e.g. Study notes)</string>
     <string name="btn_save">Save</string>
     <string name="t_saved">Saved</string>
     <string name="claude_note">Other apps cannot open a new chat inside a Claude project, so “Newest chat in a project” sends to the most recent chat of that project shown in Claude’s list. With “Let me choose”, tap any chat yourself; your next sends go to that chat for 24 hours. In Claude’s “Send to” box, keep “Always share to a new session” off, or Claude will skip the box and always start a new chat.</string>
@@ -192,7 +192,8 @@
     <string name="assist_off">Not set as the digital assistant</string>
     <string name="other_ways_title">Other ways to open</string>
     <string name="about_title">About</string>
-    <string name="ais_title">AI apps</string>
-    <string name="ais_desc">Only the apps turned on here appear in the ScreenAsk tab and buttons.</string>
-    <string name="about_text">ScreenAsk sends what is on your screen to your AI app in one move, and translates text right on the screen. Version %1$s.</string>
+    <string name="ai_apps_title">AI apps</string>
+    <string name="ai_apps_desc">The apps you choose appear when you drag from the tab.</string>
+    <string name="about_desc">ScreenAsk sends what is on your screen to the AI app you choose, and translates it in place. It has no servers and collects no data.</string>
+    <string name="about_version">Version %1$s</string>
 </resources>

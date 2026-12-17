@@ -40,7 +40,8 @@ public class MainActivity extends Activity {
 
     private Ui.Status a11yStatus, assistStatus;
     private MaterialSwitch handleSwitch, autoSwitch, keepSwitch;
-    private Ui.Options handleList, modeList, trModeList, trAiList, claudeList;
+    private Ui.Options handleList, modeList, trModeList, trAiList, claudeList, aiList;
+    private LinearLayout claudeBox, trAiHolder, diagBox;
     private TextInputLayout projectField;
     private TextView diag;
     private LinearLayout chats;
@@ -129,29 +130,27 @@ public class MainActivity extends Activity {
                 });
         c.addView(handleList, topGap(8));
 
-        // Which AI apps to use (chosen in setup; can be changed here any time)
-        c.addView(Ui.section(this, getString(R.string.ais_title)));
-        c.addView(Ui.note(this, getString(R.string.ais_desc)));
+        // Which AI apps to offer: chosen in setup, changeable here.
+        c.addView(Ui.section(this, getString(R.string.ai_apps_title)));
+        c.addView(Ui.note(this, getString(R.string.ai_apps_desc)));
+        aiList = new Ui.Options(this, true);
         for (AiTarget t : AiTarget.values()) {
-            final AiTarget target = t;
-            MaterialSwitch sw = Ui.switchRow(c, t.label,
-                    Dispatcher.isInstalled(this, t) ? null : getString(R.string.chat_not_installed), null);
-            sw.setChecked(Store.aiEnabled(this, t));
-            sw.setOnCheckedChangeListener((b, on) -> {
-                java.util.List<AiTarget> chosen = new java.util.ArrayList<>();
-                for (AiTarget x : AiTarget.values()) {
-                    if (x == target ? on : Store.aiEnabled(this, x)) chosen.add(x);
-                }
-                if (chosen.isEmpty()) {
-                    b.setChecked(true);
-                    Toast.makeText(this, R.string.setup_ai_none, Toast.LENGTH_LONG).show();
-                    return;
-                }
-                Store.setEnabledAis(this, chosen);
-                AutoSendService.refreshHandle();
-                recreate(); // the chats, Claude and translation sections depend on this choice
-            });
+            boolean installed = Dispatcher.isInstalled(this, t);
+            aiList.add(t.ordinal(), t.label, installed ? null : getString(R.string.chat_not_installed),
+                    Ui.appIcon(this, t), installed);
         }
+        aiList.onPick(i -> {
+            java.util.List<AiTarget> chosen = new java.util.ArrayList<>();
+            for (AiTarget t : AiTarget.values()) if (aiList.isChecked(t.ordinal())) chosen.add(t);
+            if (chosen.isEmpty()) {
+                aiList.check(i, true); // keep at least one
+                Toast.makeText(this, R.string.setup_ai_none, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            Store.setEnabledAis(this, chosen);
+            aisChanged();
+        });
+        c.addView(aiList, topGap(4));
 
         // Sending
         c.addView(Ui.section(this, getString(R.string.setup_send_title)));
@@ -179,27 +178,27 @@ public class MainActivity extends Activity {
         chats = Ui.column(this);
         c.addView(chats, topGap(8));
 
-        // Claude
-        if (Store.aiEnabled(this, AiTarget.CLAUDE)) {
-            c.addView(Ui.section(this, getString(R.string.claude_title)));
-            c.addView(Ui.note(this, getString(R.string.claude_desc)));
-            projectField = SetupActivity.projectField(this);
-            claudeList = new Ui.Options(this, false)
-                    .add(Store.CLAUDE_NEW, getString(R.string.claude_new), null)
-                    .add(Store.CLAUDE_PROJECT, getString(R.string.claude_project), null)
-                    .add(Store.CLAUDE_ASK, getString(R.string.claude_ask), null)
-                    .onPick(m -> {
-                        Store.setClaudeMode(this, m);
-                        projectField.setEnabled(m == Store.CLAUDE_PROJECT);
-                    });
-            c.addView(claudeList, topGap(4));
-            c.addView(projectField);
-            c.addView(Ui.button(this, Ui.TONAL, getString(R.string.btn_save), v -> {
-                saveProject();
-                Toast.makeText(this, R.string.t_saved, Toast.LENGTH_SHORT).show();
-            }), topGap(8));
-            c.addView(Ui.note(this, getString(R.string.claude_note)), topGap(8));
-        }
+        // Claude (shown while Claude is one of the chosen apps)
+        claudeBox = Ui.column(this);
+        claudeBox.addView(Ui.section(this, getString(R.string.claude_title)));
+        claudeBox.addView(Ui.note(this, getString(R.string.claude_desc)));
+        projectField = SetupActivity.projectField(this);
+        claudeList = new Ui.Options(this, false)
+                .add(Store.CLAUDE_NEW, getString(R.string.claude_new), null)
+                .add(Store.CLAUDE_PROJECT, getString(R.string.claude_project), null)
+                .add(Store.CLAUDE_ASK, getString(R.string.claude_ask), null)
+                .onPick(m -> {
+                    Store.setClaudeMode(this, m);
+                    projectField.setEnabled(m == Store.CLAUDE_PROJECT);
+                });
+        claudeBox.addView(claudeList, topGap(4));
+        claudeBox.addView(projectField);
+        claudeBox.addView(Ui.button(this, Ui.TONAL, getString(R.string.btn_save), v -> {
+            saveProject();
+            Toast.makeText(this, R.string.t_saved, Toast.LENGTH_SHORT).show();
+        }), topGap(8));
+        claudeBox.addView(Ui.note(this, getString(R.string.claude_note)), topGap(8));
+        c.addView(claudeBox);
 
         // Translation
         c.addView(Ui.section(this, getString(R.string.tr_title)));
@@ -213,11 +212,8 @@ public class MainActivity extends Activity {
         c.addView(langHolder, topGap(8));
         c.addView(Ui.text(this, com.google.android.material.R.style.TextAppearance_Material3_TitleMedium,
                 getString(R.string.tr_ai), Ui.onSurface(this)), topGap(16));
-        trAiList = new Ui.Options(this, false).onPick(i -> Store.setTranslateAi(this, AiTarget.values()[i].key));
-        for (AiTarget t : AiTarget.values()) {
-            if (Store.aiEnabled(this, t)) trAiList.add(t.ordinal(), t.label, null, Ui.appIcon(this, t), true);
-        }
-        c.addView(trAiList, topGap(12));
+        trAiHolder = Ui.column(this);
+        c.addView(trAiHolder, topGap(12));
 
         // Other ways to open ScreenAsk
         c.addView(Ui.section(this, getString(R.string.other_ways_title)));
@@ -251,14 +247,20 @@ public class MainActivity extends Activity {
             c.addView(group);
         }
 
-        TextView about = Ui.section(this, getString(R.string.about_title));
-        c.addView(about);
-        c.addView(Ui.note(this, getString(R.string.about_text, BuildConfig.VERSION_NAME)));
+        c.addView(Ui.section(this, getString(R.string.about_title)));
+        c.addView(Ui.note(this, getString(R.string.about_desc)));
+        TextView version = Ui.note(this, getString(R.string.about_version, BuildConfig.VERSION_NAME));
+        // A hidden tool for fixing auto-send: long-press the version to show what auto-send last saw.
+        version.setOnLongClickListener(v -> {
+            diagBox.setVisibility(diagBox.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
+            return true;
+        });
+        c.addView(version);
         c.addView(Ui.button(this, Ui.OUTLINED, getString(R.string.setup_again),
                 v -> startActivity(new Intent(this, SetupActivity.class))));
 
-        // Troubleshooting log for auto-send: hidden; long-press "About" to show it.
-        LinearLayout diagBox = Ui.column(this);
+        // What auto-send saw the last time it could not finish (hidden until the version is long-pressed).
+        diagBox = Ui.column(this);
         diagBox.setVisibility(View.GONE);
         diagBox.addView(Ui.section(this, getString(R.string.diag_title)));
         diagBox.addView(Ui.note(this, getString(R.string.diag_desc)));
@@ -270,10 +272,6 @@ public class MainActivity extends Activity {
             diag.setText(R.string.diag_empty);
         }));
         c.addView(diagBox);
-        about.setOnLongClickListener(v -> {
-            diagBox.setVisibility(diagBox.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
-            return true;
-        });
         return root;
     }
 
@@ -310,17 +308,28 @@ public class MainActivity extends Activity {
         modeList.value(Store.openMode(this));
         keepSwitch.setChecked(Store.keepSameChat(this));
         trModeList.value(Store.translateMode(this).equals("ai") ? 1 : 0);
-        trAiList.value(AiTarget.fromKey(Store.translateAi(this)).ordinal());
-        if (claudeList != null) {
-            int mode = Store.claudeMode(this);
-            claudeList.value(mode);
-            projectField.setEnabled(mode == Store.CLAUDE_PROJECT);
-            ((TextInputEditText) projectField.getEditText()).setText(Store.claudeProject(this));
+        for (AiTarget t : AiTarget.values()) {
+            aiList.check(t.ordinal(), Dispatcher.isInstalled(this, t) && Store.aiEnabled(this, t));
         }
+        int mode = Store.claudeMode(this);
+        claudeList.value(mode);
+        projectField.setEnabled(mode == Store.CLAUDE_PROJECT);
+        ((TextInputEditText) projectField.getEditText()).setText(Store.claudeProject(this));
+        aisChanged();
         String d = Store.diagnostics(this);
         diag.setText(d.isEmpty() ? getString(R.string.diag_empty) : d);
-        renderChats();
         refreshing = false;
+    }
+
+    /** After the chosen AI apps change: the Claude section, the translation AI list and the chat cards follow. */
+    private void aisChanged() {
+        claudeBox.setVisibility(Store.aiEnabled(this, AiTarget.CLAUDE) ? View.VISIBLE : View.GONE);
+        trAiHolder.removeAllViews();
+        trAiList = new Ui.Options(this, false).onPick(i -> Store.setTranslateAi(this, AiTarget.values()[i].key));
+        for (AiTarget t : Store.activeAis(this)) trAiList.add(t.ordinal(), t.label, null, Ui.appIcon(this, t), true);
+        trAiList.value(AiTarget.fromKey(Store.translateAi(this)).ordinal());
+        trAiHolder.addView(trAiList);
+        renderChats();
     }
 
     /** One card per AI app: its icon, the state of its daily chat, and the two chat actions. */
