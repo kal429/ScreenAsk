@@ -469,7 +469,7 @@ public class CalculatorActivity extends Activity {
                 .setTitle("EQN")
                 .setView(box)
                 .setPositiveButton(R.string.calc_solve, null)
-                .setNegativeButton(R.string.cancel, null)
+                .setNegativeButton(android.R.string.cancel, null)
                 .create();
         dlg.setOnShowListener(x -> dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             double[] vals = new double[fields.length];
