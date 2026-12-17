@@ -264,11 +264,13 @@ public class TranslateActivity extends Activity {
                 bottom = in.bottom;
             }
             barLp.topMargin = top + dp(10);
-            stLp.bottomMargin = bottom + dp(24);
+            insetBottom = bottom;
             bar.setLayoutParams(barLp);
-            statusBox.setLayoutParams(stLp);
+            placeStatus(root, stLp);
             return insets;
         });
+        // Samsung can open this window a little below the top of the screen, so its bottom runs off the screen.
+        root.addOnLayoutChangeListener((v, l, t, r, btm, ol, ot, or, ob) -> placeStatus(root, stLp));
         setContentView(root);
         updateLangButtons();
         readText();
@@ -303,6 +305,24 @@ public class TranslateActivity extends Activity {
         t.setPadding(dp(12), dp(8), dp(12), dp(8));
         if (l != null) t.setOnClickListener(l);
         return t;
+    }
+
+    private int insetBottom;
+
+    /** Keeps the message above the navigation bar and inside the physical screen. */
+    private void placeStatus(View root, FrameLayout.LayoutParams lp) {
+        int off = 0;
+        if (android.os.Build.VERSION.SDK_INT >= 30 && root.getHeight() > 0) {
+            int[] at = new int[2];
+            root.getLocationOnScreen(at);
+            int screenBottom = getWindowManager().getMaximumWindowMetrics().getBounds().bottom;
+            off = Math.max(0, at[1] + root.getHeight() - screenBottom);
+        }
+        int want = insetBottom + off + dp(24);
+        if (lp.bottomMargin != want) {
+            lp.bottomMargin = want;
+            statusBox.setLayoutParams(lp);
+        }
     }
 
     /** Shows a message at the bottom; work in progress gets a spinner. null hides it. */
