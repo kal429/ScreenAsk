@@ -89,6 +89,7 @@ final class MathView extends View {
         // Shrink until it fits the height (and, for answers, the width).
         for (int k = 0; k < 8; k++) {
             row = parse(text, 0, text.length(), size);
+            row.top = true;
             row.measure(0);
             boolean fitsH = row.asc + row.desc <= h;
             boolean fitsW = !alignEnd || row.w <= w;
@@ -194,6 +195,7 @@ final class MathView extends View {
 
     private final class Row extends Box {
         final int end;
+        boolean top; // the whole line: empty, it shows only the cursor, not a dotted box
         final List<Box> items = new ArrayList<>();
         float[] xs;
 
@@ -231,6 +233,10 @@ final class MathView extends View {
 
         @Override
         void draw(Canvas c, float x, float y) {
+            if (items.isEmpty() && top) {
+                if (caret == at) recordCaret(x, y, size);
+                return;
+            }
             if (items.isEmpty()) {
                 dotted.setStrokeWidth(Math.max(1.5f, size * 0.06f));
                 dotted.setPathEffect(new DashPathEffect(new float[]{size * 0.07f, size * 0.07f}, 0));

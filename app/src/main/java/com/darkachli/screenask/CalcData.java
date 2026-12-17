@@ -44,7 +44,7 @@ final class CalcData {
             new Const("e", "elementary charge", 1.6021766208e-19),
             new Const("Nᴀ", "Avogadro constant", 6.022140857e23),
             new Const("k", "Boltzmann constant", 1.38064852e-23),
-            new Const("Vₘ", "molar volume of ideal gas", 2.2413962e-2),
+            new Const("Vₘ", "molar volume of ideal gas", 2.2710947e-2),
             new Const("R", "molar gas constant", 8.3144598),
             new Const("C₀", "speed of light in vacuum", 299792458),
             new Const("C₁", "first radiation constant", 3.741771790e-16),
@@ -96,24 +96,24 @@ final class CalcData {
                 "yd▶m", "m▶yd", 0.9144,
                 "mile▶km", "km▶mile", 1.609344,
                 "n mile▶m", "m▶n mile", 1852.0,
-                "acre▶m²", "m²▶acre", 4046.856422,
-                "gal(US)▶ℓ", "ℓ▶gal(US)", 3.785411784,
+                "acre▶m²", "m²▶acre", 4046.856,
+                "gal(US)▶ℓ", "ℓ▶gal(US)", 3.785412,
                 "gal(UK)▶ℓ", "ℓ▶gal(UK)", 4.54609,
-                "pc▶km", "km▶pc", 3.085677581e13,
+                "pc▶km", "km▶pc", 3.085678e13,
                 "km/h▶m/s", "m/s▶km/h", 1 / 3.6,
-                "oz▶g", "g▶oz", 28.34952313,
-                "lb▶kg", "kg▶lb", 0.45359237,
+                "oz▶g", "g▶oz", 28.34952,
+                "lb▶kg", "kg▶lb", 0.4535924,
                 "atm▶Pa", "Pa▶atm", 101325.0,
-                "mmHg▶Pa", "Pa▶mmHg", 133.3223684,
-                "hp▶kW", "kW▶hp", 0.745699872,
+                "mmHg▶Pa", "Pa▶mmHg", 133.3224,
+                "hp▶kW", "kW▶hp", 0.7457,
                 "kgf/cm²▶Pa", "Pa▶kgf/cm²", 98066.5,
                 "kgf•m▶J", "J▶kgf•m", 9.80665,
-                "lbf/in²▶kPa", "kPa▶lbf/in²", 6.894757293);
+                "lbf/in²▶kPa", "kPa▶lbf/in²", 6.894757);
         CONVS = new Conv[40];
         System.arraycopy(p, 0, CONVS, 0, 36);
         CONVS[36] = new Conv("°F▶°C", 5.0 / 9, -32 * 5.0 / 9);
         CONVS[37] = new Conv("°C▶°F", 9.0 / 5, 32);
-        CONVS[38] = new Conv("J▶cal", 1 / 4.1868, 0);
-        CONVS[39] = new Conv("cal▶J", 4.1868, 0);
+        CONVS[38] = new Conv("J▶cal", 1 / 4.1858, 0);
+        CONVS[39] = new Conv("cal▶J", 4.1858, 0);
     }
 }

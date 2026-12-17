@@ -694,7 +694,10 @@ final class Calc {
     static String exact(double v, boolean mixed, boolean surds, boolean pi) {
         if (v == Math.rint(v) && Math.abs(v) < 1e10) return null;
         long[] f = toFraction(v);
-        if (f != null && f[1] <= 9999) return fraction(f[0], f[1], mixed, "");
+        // Like the real one: a fraction while numerator and denominator together fit in 10 digits.
+        if (f != null && String.valueOf(Math.abs(f[0])).length() + String.valueOf(f[1]).length() <= 10) {
+            return fraction(f[0], f[1], mixed, "");
+        }
         if (pi) {
             long[] p = toFraction(v / Math.PI);
             if (p != null && p[1] <= 100 && Math.abs(p[0]) < 1000) return fraction(p[0], p[1], false, String.valueOf(PI));
@@ -714,8 +717,8 @@ final class Calc {
             } else if (Math.abs(sq - Math.rint(sq)) < 1e-10 * Math.max(1, sq)) {
                 num = Math.round(sq);
                 den = 1;
-            } else return null;
-            if (den > 1000 || num > 1_000_000) return null;
+            } else return surdSum(v);
+            if (den > 1000 || num > 1_000_000) return surdSum(v);
             // v = √(num/den) = √(num·den)/den = k√m/den
             long inner = num * den, k = 1, m = inner;
             for (long p = 2; p * p <= m; p++) {
@@ -724,13 +727,40 @@ final class Calc {
                     k *= p;
                 }
             }
-            if (m == 1 || m > 1000) return null;
+            if (m == 1 || m > 1000) return surdSum(v);
             long g2 = gcd(k, den);
             k /= g2;
             den /= g2;
             String top = (k == 1 ? "" : String.valueOf(k)) + MathText.sqrt(String.valueOf(m));
             String out = den == 1 ? top : MathText.frac(top, String.valueOf(den));
             return v < 0 ? "−" + out : out;
+        }
+        return null;
+    }
+
+    private static final int[] SQUARE_FREE = {2, 3, 5, 6, 7, 10, 11, 13, 14, 15, 17, 19, 21, 22, 23, 26, 29, 30};
+
+    /** (p+q√r)⁄d, as the real calculator shows 1⁄2+3²+√2 = (19+2√2)⁄2. Null if the value is not of that form. */
+    private static String surdSum(double v) {
+        for (int d = 1; d <= 60; d++) {
+            double vd = v * d;
+            if (Math.abs(vd) > 1e5) return null;
+            for (int r : SQUARE_FREE) {
+                double root = Math.sqrt(r);
+                for (int q = -30; q <= 30; q++) {
+                    if (q == 0) continue;
+                    double p = vd - q * root;
+                    if (Math.abs(p) < 0.5 || Math.abs(p - Math.rint(p)) > 1e-10 * Math.max(1, Math.abs(vd))) continue;
+                    long pi = Math.round(p);
+                    boolean neg = pi < 0 && q < 0;
+                    long pp = neg ? -pi : pi;
+                    int qq = neg ? -q : q;
+                    String sq = (Math.abs(qq) == 1 ? "" : String.valueOf(Math.abs(qq))) + MathText.sqrt(String.valueOf(r));
+                    String top = (pp < 0 ? "−" + (-pp) : String.valueOf(pp)) + (qq < 0 ? "−" : "+") + sq;
+                    String out = d == 1 ? top : MathText.frac(top, String.valueOf(d));
+                    return neg ? "−" + (d == 1 ? "(" + out + ")" : out) : out;
+                }
+            }
         }
         return null;
     }
