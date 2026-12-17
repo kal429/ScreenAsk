@@ -84,14 +84,8 @@
     <string name="tr_ai">AI used for translation with the AI app</string>
     <string name="tr_lang">Translate into</string>
     <string name="calc_open">Open the calculator</string>
-    <string name="calc_store_title">Store Ans in (STO)</string>
-    <string name="calc_var_title">Insert a variable</string>
-    <string name="calc_mode_comp">Calculate (COMP)</string>
-    <string name="calc_mode_lin2">Two equations, two unknowns (x, y)</string>
-    <string name="calc_mode_lin3">Three equations, three unknowns (x, y, z)</string>
     <string name="calc_coef_hint_poly">Enter the coefficients. Each box accepts an expression such as 1/2 or √2.</string>
-    <string name="calc_coef_hint_lin">One row per equation: a·x + b·y (+ c·z) = the last value.</string>
-    <string name="calc_solve">Solve</string>
+    <string name="calc_coef_hint_lin">One row per equation. Each box accepts an expression such as 1/2 or -3.</string>
     <string name="calc_no_single">No single solution</string>
     <string name="setup_again">Run setup again</string>
     <string name="setup_back">Back</string>
@@ -120,11 +114,6 @@
     <string name="setup_done_title">You are ready</string>
     <string name="setup_done_body">The “Ask AI” tab is %1$s.</string>
     <string name="calc_ins">Insert mode is always on: move the cursor with ◀ ▶ and type.</string>
-    <string name="calc_stat">Statistics is not available in this calculator yet.</string>
-    <string name="calc_clr_memory">Clear variables and memory (A–F, X, Y, M)</string>
-    <string name="calc_clr_all">Clear everything (variables, Ans and history)</string>
-    <string name="calc_setup_math">answers as fractions when exact</string>
-    <string name="calc_setup_line">answers as decimals</string>
     <string name="tr_mode">How to translate</string>
     <string name="tr_mode_device">On the screen, in place (fast, on the device)</string>
     <string name="tr_mode_ai">Send to the AI app below (understands any language and handwriting)</string>
@@ -197,4 +186,6 @@
     <string name="about_desc">ScreenAsk sends what is on your screen to the AI app you choose, and translates it in place.</string>
     <string name="about_version">Version %1$s</string>
     <string name="tl_close">Close</string>
+    <string name="calc_solve_start">first guess</string>
+    <string name="calc_add_row">Add a row</string>
 </resources>

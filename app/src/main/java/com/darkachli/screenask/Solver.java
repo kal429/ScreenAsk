@@ -128,11 +128,10 @@ final class Solver {
         return x;
     }
 
-    /** A number for the display: as a fraction when it is one (3⁄4), otherwise decimal. */
+    /** A number for the Math display: an exact fraction or surd when it is one, otherwise decimal. */
     static String nice(double v) {
-        long[] f = Calc.toFraction(v);
-        if (f != null) return f[0] + "⁄" + f[1];
-        return Calc.format(v);
+        String e = Calc.exact(v, false, true, false);
+        return e != null ? e : Calc.format(v, Calc.NORM1, 0, false);
     }
 
     /** A complex root for the display: 2, or −1+1.414213562i */
