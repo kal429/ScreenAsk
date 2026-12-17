@@ -170,8 +170,12 @@ public class AutoSendService extends AccessibilityService {
         }).start();
     }
 
-    /** Sends the whole screen to the translation AI (the handle's Translate choice). */
+    /** The handle's Translate choice: translate the screen in place, or send it to the translation AI. */
     private void quickTranslate(Bitmap bmp) {
+        if (Store.translateMode(this).equals("device")) {
+            TranslateActivity.open(this, bmp, null);
+            return;
+        }
         final android.content.Context app = getApplicationContext();
         new Thread(() -> {
             android.net.Uri uri = null;

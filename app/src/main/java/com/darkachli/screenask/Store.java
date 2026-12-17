@@ -30,6 +30,7 @@ public final class Store {
     private static final String KEY_AIS = "enabled_ais";
     private static final String KEY_TR_AI = "translate_ai";
     private static final String KEY_TR_LANG = "translate_lang";
+    private static final String KEY_TR_MODE = "translate_mode";
     private static final String KEY_HANDLE_POS = "quick_handle_pos";
 
     private Store() {
@@ -152,6 +153,15 @@ public final class Store {
 
     public static void setTranslateLang(Context c, String lang) {
         prefs(c).edit().putString(KEY_TR_LANG, lang).apply();
+    }
+
+    /** How Translate works: "device" (in place, on the device; the default) or "ai" (sent to the AI app). */
+    public static String translateMode(Context c) {
+        return prefs(c).getString(KEY_TR_MODE, "device");
+    }
+
+    public static void setTranslateMode(Context c, String mode) {
+        prefs(c).edit().putString(KEY_TR_MODE, mode).apply();
     }
 
     /** Show ScreenAsk's own handle (tap/long-press: full screen; drag: quick send). On by default. */
