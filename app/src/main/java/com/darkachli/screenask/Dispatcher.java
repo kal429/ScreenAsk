@@ -51,6 +51,7 @@ final class Dispatcher {
      * Uses freeform windowing (Samsung pop-up view); devices without it just open full screen.
      */
     static android.os.Bundle launchOptions(Context c) {
+        if (Store.split(c)) return splitOptions(c);
         if (!Store.popup(c)) return null;
         android.util.DisplayMetrics dm = c.getResources().getDisplayMetrics();
         int w = dm.widthPixels, h = dm.heightPixels;
@@ -65,6 +66,24 @@ final class Dispatcher {
         try {
             // WINDOWING_MODE_FREEFORM = 5. Not public, so it may be refused on some devices.
             android.app.ActivityOptions.class.getMethod("setLaunchWindowingMode", int.class).invoke(o, 5);
+        } catch (Throwable ignored) {
+        }
+        return o.toBundle();
+    }
+
+    /**
+     * Split screen: the AI app takes the right half (landscape) or the bottom half (portrait),
+     * next to what you were doing. Uses multi-window mode (6), which Samsung shows side by side.
+     */
+    static android.os.Bundle splitOptions(Context c) {
+        android.util.DisplayMetrics dm = c.getResources().getDisplayMetrics();
+        int w = dm.widthPixels, h = dm.heightPixels;
+        android.graphics.Rect half = w > h ? new android.graphics.Rect(w / 2, 0, w, h)
+                : new android.graphics.Rect(0, h / 2, w, h);
+        android.app.ActivityOptions o = android.app.ActivityOptions.makeBasic();
+        o.setLaunchBounds(half);
+        try {
+            android.app.ActivityOptions.class.getMethod("setLaunchWindowingMode", int.class).invoke(o, 6);
         } catch (Throwable ignored) {
         }
         return o.toBundle();
@@ -87,7 +106,6 @@ final class Dispatcher {
      */
     private static boolean launch(Context c, Intent i) {
         if (i.resolveActivity(c.getPackageManager()) == null) return false;
-        if (Store.split(c) && AutoSendService.launchSplit(i)) return true;
         try {
             c.startActivity(i, launchOptions(c));
             return true;

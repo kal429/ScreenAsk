@@ -118,42 +118,6 @@ public class AutoSendService extends AccessibilityService {
         }
     }
 
-    /**
-     * Split screen: splits the current app, then opens the AI app in the other half.
-     * Returns false when the service is off (the caller then opens the app normally).
-     */
-    static boolean launchSplit(Intent i) {
-        AutoSendService s = instance;
-        if (s == null) return false;
-        Intent copy = new Intent(i).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT);
-        boolean already = s.isSplit();
-        // Wait for ScreenAsk's own screen to close so the app underneath is the one that gets split.
-        s.handler.postDelayed(() -> {
-            if (!already) s.performGlobalAction(GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN);
-            s.handler.postDelayed(() -> {
-                try {
-                    s.startActivity(copy);
-                } catch (RuntimeException e) {
-                    Log.d(TAG, "split launch failed: " + e);
-                }
-            }, already ? 0 : 900);
-        }, 350);
-        return true;
-    }
-
-    /** True when two app windows are already side by side. */
-    private boolean isSplit() {
-        int apps = 0;
-        for (android.view.accessibility.AccessibilityWindowInfo w : getWindows()) {
-            if (w.getType() != android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION) continue;
-            android.graphics.Rect b = new android.graphics.Rect();
-            w.getBoundsInScreen(b);
-            if (b.width() < getResources().getDisplayMetrics().widthPixels * 0.9f
-                    && b.height() > getResources().getDisplayMetrics().heightPixels * 0.5f) apps++;
-        }
-        return apps >= 2;
-    }
-
     /** Called by the Quick Settings tile. Returns false when the service is not running. */
     static boolean captureFromTile() {
         AutoSendService s = instance;

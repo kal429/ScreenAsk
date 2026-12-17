@@ -23,7 +23,7 @@ public class CaptureActivity extends Activity {
      * so ScreenAsk opens as a window covering the whole screen to stay on top of it.
      */
     static Bundle launchOptions(android.content.Context c) {
-        if (!Store.popup(c)) return null;
+        if (!Store.popup(c) && !Store.split(c)) return null;
         android.util.DisplayMetrics dm = c.getResources().getDisplayMetrics();
         android.app.ActivityOptions o = android.app.ActivityOptions.makeBasic();
         o.setLaunchBounds(new android.graphics.Rect(0, 0, dm.widthPixels, dm.heightPixels));
