@@ -268,7 +268,7 @@ public class TranslateActivity extends Activity {
     }
 
     /** The language's name in the user's language, e.g. "French" or "الفرنسية". */
-    private static String langName(String code) {
+    static String langName(String code) {
         Locale ui = Locale.getDefault();
         String n = Locale.forLanguageTag(code).getDisplayLanguage(ui);
         if (n == null || n.isEmpty()) return code;
@@ -285,7 +285,7 @@ public class TranslateActivity extends Activity {
     }
 
     /** All languages that can be translated into, Arabic and English first, the rest by name. */
-    private static List<String> sortedLanguages(boolean readableOnly) {
+    static List<String> sortedLanguages(boolean readableOnly) {
         List<String> all = new ArrayList<>();
         for (String c : TranslateLanguage.getAllLanguages()) {
             if (readableOnly && !READABLE.contains(c)) continue;

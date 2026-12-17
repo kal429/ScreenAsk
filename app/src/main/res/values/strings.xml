@@ -137,7 +137,7 @@
     <string name="setup_a11y_on">✓ ScreenAsk is turned on</string>
     <string name="setup_a11y_off">✗ Not turned on yet</string>
     <string name="setup_done_title">You are ready</string>
-    <string name="setup_done_body">Use the small handle at the bottom of the screen:\n\n• Drag from it and release on an app: your whole screen is sent at once.\n• Tap or long-press it: ScreenAsk opens, so you can select part of the screen with a box and add a message.\n\nYou can change everything later in the settings.</string>
+    <string name="setup_done_body">Use the “Ask AI” tab %1$s:\n\n• Drag from it and release on an app: your whole screen is sent at once.\n• Drag to Translate to translate the screen, or to Calc for the calculator.\n• Tap it: ScreenAsk opens, so you can select part of the screen with a box and add a message.\n\nYou can change everything later in the settings.</string>
     <string name="calc_ins">Insert mode is always on: move the cursor with ◀ ▶ and type.</string>
     <string name="calc_stat">Statistics is not available in this calculator yet.</string>
     <string name="calc_clr_memory">Clear variables and memory (A–F, X, Y, M)</string>
@@ -165,4 +165,35 @@
     <string name="tl_tap_hint">Tap a paragraph, or long-press a word, to select text</string>
     <string name="tl_copy_sel">Copy</string>
     <string name="handle_label" translatable="false">Ask AI</string>
+    <string name="setup_send_title">Sending your screen</string>
+    <string name="setup_send_auto">After the AI app opens</string>
+    <string name="setup_send_auto_on">Send it for me</string>
+    <string name="setup_send_auto_on_desc">ScreenAsk pastes the image and presses Send.</string>
+    <string name="setup_send_auto_off">Just attach it</string>
+    <string name="setup_send_auto_off_desc">The image is attached and you write your question, then press Send yourself.</string>
+    <string name="setup_send_chat">Which chat</string>
+    <string name="setup_send_same">The same chat all day</string>
+    <string name="setup_send_same_desc">Everything you send within 24 hours goes into one chat, so the AI remembers what came before.</string>
+    <string name="setup_send_new">A new chat each time</string>
+    <string name="setup_send_new_desc">Every send starts a fresh chat.</string>
+    <string name="setup_send_claude">Claude asks “Send to” when it receives an image. ScreenAsk can choose for you:</string>
+    <string name="setup_handle_title">Where should the “Ask AI” tab be?</string>
+    <string name="setup_handle_body">The tab stays on the edge of the screen. Drag from it to send your screen; tap it to select part of the screen. Touching it never triggers the system’s back swipe.</string>
+    <string name="setup_tr_title">Translation</string>
+    <string name="setup_tr_device">On the screen, in place</string>
+    <string name="setup_tr_device_desc">Fast and on the device, like Google Lens. Reads Latin-script text (English, French…).</string>
+    <string name="setup_tr_ai">With the AI app</string>
+    <string name="setup_tr_ai_desc">Sends the screen to the AI. Understands any language, including Arabic and handwriting.</string>
+    <string name="setup_tr_pack">Language pack</string>
+    <string name="setup_tr_pack_desc">Download it now so the first translation is instant and works without the internet. Otherwise it downloads the first time you translate.</string>
+    <string name="setup_tr_pack_btn">Download now</string>
+    <string name="setup_tr_pack_busy">Downloading…</string>
+    <string name="setup_tr_pack_ready">✓ Ready</string>
+    <string name="setup_done_left">on the left edge</string>
+    <string name="setup_done_right">on the right edge</string>
+    <string name="setup_done_bottom">at the bottom of the screen</string>
+    <string name="setup_battery_title">Keep it running</string>
+    <string name="setup_battery_body">Some phones (such as Samsung) put apps to sleep to save battery, and the tab disappears. To prevent this: open App info, tap Battery, and choose Unrestricted.</string>
+    <string name="setup_battery_ok">✓ Not limited by battery saving</string>
+    <string name="setup_battery_no">✗ Battery saving may stop it</string>
 </resources>
