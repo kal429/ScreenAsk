@@ -380,7 +380,9 @@ public class AutoSendService extends AccessibilityService {
 
         // 1. Claude's "Send to" sheet: tap New session, or the newest chat in the chosen project.
         if (!p.picked) {
-            boolean sheet = hasText(root, SHEET_TITLES);
+            // Claude's "Send to" sheet is open when its "New session" row is visible. Newer Claude versions
+            // put the image straight into a new chat and only show a small "Send to" button instead.
+            boolean sheet = hasText(root, NEW_SESSION_LABELS);
             AccessibilityNodeInfo target = !sheet ? null
                     : p.pick == 2 ? findProjectChat(root, p.project) : findLabel(root, NEW_SESSION_LABELS);
             if (target != null && target.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
@@ -388,8 +390,17 @@ public class AutoSendService extends AccessibilityService {
                 schedule(1500);
                 return;
             }
-            // No sheet (Claude set to always share to a new session): carry on once the chat is open.
-            if (!sheet && p.age() > 3000 && findEditable(root) != null) {
+            if (!sheet && p.pick == 2 && !p.sheetOpened) {
+                // A project chat was chosen: open the sheet from the "Send to" button.
+                AccessibilityNodeInfo chip = findLabel(root, SHEET_TITLES);
+                if (chip != null && chip.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                    p.sheetOpened = true;
+                    schedule(1200);
+                    return;
+                }
+            }
+            // No sheet: the image is already in a new chat; carry on once the message box is there.
+            if (!sheet && p.age() > 2000 && findEditable(root) != null && (p.pick != 2 || p.sheetOpened && p.age() > 6000)) {
                 p.picked = true;
             } else {
                 schedule(700);

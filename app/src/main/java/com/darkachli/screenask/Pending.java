@@ -34,6 +34,7 @@ final class Pending {
     boolean pasted;
     int sendTries;
     boolean keyboardOff;
+    boolean sheetOpened;
     boolean captioned;
     boolean reported;
 
