@@ -193,7 +193,7 @@
     <string name="about_title">حول التطبيق</string>
     <string name="ai_apps_title">تطبيقات الذكاء الاصطناعي</string>
     <string name="ai_apps_desc">تظهر التطبيقات التي تختارها عند السحب من اللسان.</string>
-    <string name="about_desc">يرسل ScreenAsk ما على شاشتك إلى تطبيق الذكاء الاصطناعي الذي تختاره، ويترجمه في مكانه. ليس له خوادم ولا يجمع أي بيانات.</string>
+    <string name="about_desc">يرسل ScreenAsk ما على شاشتك إلى تطبيق الذكاء الاصطناعي الذي تختاره، ويترجمه في مكانه.</string>
     <string name="about_version">الإصدار %1$s</string>
     <string name="tl_close">إغلاق</string>
 </resources>
