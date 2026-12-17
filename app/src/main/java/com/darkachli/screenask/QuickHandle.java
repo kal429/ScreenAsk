@@ -28,6 +28,26 @@ final class QuickHandle {
         void openFull();
 
         void quickSend(AiTarget t);
+
+        void translate();
+
+        void calculator();
+    }
+
+    /** One choice in the drag picker: an AI app, Translate or the calculator. */
+    private static final class Item {
+        static final int AI = 0, TRANSLATE = 1, CALC = 2;
+        final int kind;
+        final String label;
+        final int color;
+        final AiTarget ai;
+
+        Item(int kind, String label, int color, AiTarget ai) {
+            this.kind = kind;
+            this.label = label;
+            this.color = color;
+            this.ai = ai;
+        }
     }
 
     static final int POS_BOTTOM = 0, POS_RIGHT = 1, POS_LEFT = 2;
@@ -49,7 +69,7 @@ final class QuickHandle {
     private float startX, startY;
     private boolean moved, longPressed;
     private int selected = -1;
-    private final List<AiTarget> targets = new ArrayList<>();
+    private final List<Item> targets = new ArrayList<>();
 
     private final Runnable longPress;
 
@@ -150,7 +170,12 @@ final class QuickHandle {
                 }
                 int s = selected;
                 hidePicker();
-                if (s >= 0 && s < targets.size()) cb.quickSend(targets.get(s));
+                if (s >= 0 && s < targets.size()) {
+                    Item it = targets.get(s);
+                    if (it.kind == Item.TRANSLATE) cb.translate();
+                    else if (it.kind == Item.CALC) cb.calculator();
+                    else cb.quickSend(it.ai);
+                }
                 return true;
             case MotionEvent.ACTION_CANCEL:
                 main.removeCallbacks(longPress);
@@ -173,7 +198,9 @@ final class QuickHandle {
         int n = targets.size();
         if (n == 1) return new float[]{0};
         if (n == 2) return new float[]{-40, 40};
-        return new float[]{-55, 0, 55};
+        if (n == 3) return new float[]{-55, 0, 55};
+        if (n == 4) return new float[]{-72, -24, 24, 72};
+        return new float[]{-82, -41, 0, 41, 82};
     }
 
     private int sectorFor(float dx, float dy) {
@@ -182,7 +209,7 @@ final class QuickHandle {
         double dot = in[0] * dx + in[1] * dy;
         double cross = in[0] * dy - in[1] * dx;
         double a = Math.toDegrees(Math.atan2(cross, dot));
-        if (Math.abs(a) > 100) return -1; // dragged back toward the edge: cancel
+        if (Math.abs(a) > 105) return -1; // dragged back toward the edge: cancel
         float[] ang = angles();
         int best = 0;
         for (int i = 1; i < ang.length; i++) if (Math.abs(a - ang[i]) < Math.abs(a - ang[best])) best = i;
@@ -191,7 +218,14 @@ final class QuickHandle {
 
     private void showPicker() {
         targets.clear();
-        for (AiTarget t : AiTarget.values()) if (Dispatcher.isInstalled(ctx, t)) targets.add(t);
+        // Left to right: Translate, Claude, Gemini, ChatGPT, Calculator.
+        targets.add(new Item(Item.TRANSLATE, ctx.getString(R.string.pick_translate), 0xFF8E44AD, null));
+        for (AiTarget t : AiTarget.values()) {
+            if (Dispatcher.isInstalled(ctx, t)) targets.add(new Item(Item.AI, t.label, t.color, t));
+        }
+        if (BuildConfig.HAS_CALCULATOR) {
+            targets.add(new Item(Item.CALC, ctx.getString(R.string.pick_calc), 0xFF546E7A, null));
+        }
         if (picker == null) picker = new PickerView(ctx);
         if (pickerAdded) return;
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
@@ -266,14 +300,14 @@ final class QuickHandle {
             float[] in = inward();
             float[] perp = {-in[1], in[0]};
             float[] ang = angles();
-            float radius = px(150);
+            float radius = targets.size() > 3 ? px(180) : px(150);
             for (int i = 0; i < targets.size() && i < ang.length; i++) {
                 double a = Math.toRadians(ang[i]);
                 float vx = (float) (in[0] * Math.cos(a) + perp[0] * Math.sin(a));
                 float vy = (float) (in[1] * Math.cos(a) + perp[1] * Math.sin(a));
                 float x = ax + vx * radius, y = ay + vy * radius;
                 boolean on = i == selected;
-                float r = on ? px(52) : px(40);
+                float r = on ? px(48) : px(38);
                 int col = targets.get(i).color;
                 // Selected: full brand color with a white ring; others: slightly faded.
                 circle.setColor(on ? col : (col & 0x00FFFFFF) | 0xB3000000);

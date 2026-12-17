@@ -87,4 +87,20 @@
     <string name="handle_right">Right edge</string>
     <string name="handle_left">Left edge</string>
     <string name="t_quick_sent">Sent to %1$s.</string>
+    <string name="s_translate">Translate</string>
+    <string name="s_calc">Calculator</string>
+    <string name="pick_translate">Translate</string>
+    <string name="pick_calc">Calc</string>
+    <string name="t_translating">Translating with %1$s…</string>
+    <string name="translate_prompt_ar">ترجم كل النص الموجود في هذه الصورة إلى العربية. اكتب الترجمة فقط.</string>
+    <string name="translate_prompt_en">Translate all the text in this image into English. Reply with the translation only.</string>
+    <string name="split">Open the AI in split screen</string>
+    <string name="split_hint">The screen splits in two: what you were doing on one side, the AI on the other. When on, it is used instead of the pop-up window.</string>
+    <string name="tr_title">Translation</string>
+    <string name="tr_desc">The Translate button sends the screen (or the selected box) in a new chat that does not replace your daily chat.</string>
+    <string name="tr_ai">Translate with</string>
+    <string name="tr_lang">Translate into</string>
+    <string name="tr_lang_ar">Arabic</string>
+    <string name="tr_lang_en">English</string>
+    <string name="calc_open">Open the calculator</string>
 </resources>

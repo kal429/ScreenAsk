@@ -29,6 +29,23 @@ android {
         }
     }
 
+    buildFeatures {
+        buildConfig true
+    }
+
+    // Two builds: the tablet version, and a phone version without the calculator.
+    flavorDimensions "device"
+    productFlavors {
+        tablet {
+            dimension "device"
+            buildConfigField "boolean", "HAS_CALCULATOR", "true"
+        }
+        phone {
+            dimension "device"
+            buildConfigField "boolean", "HAS_CALCULATOR", "false"
+        }
+    }
+
     buildTypes {
         release {
             minifyEnabled false

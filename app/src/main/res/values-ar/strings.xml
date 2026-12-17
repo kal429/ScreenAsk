@@ -87,4 +87,20 @@
     <string name="handle_right">الحافة اليمنى</string>
     <string name="handle_left">الحافة اليسرى</string>
     <string name="t_quick_sent">أُرسلت إلى %1$s.</string>
+    <string name="s_translate">ترجمة</string>
+    <string name="s_calc">الحاسبة</string>
+    <string name="pick_translate">ترجمة</string>
+    <string name="pick_calc">حاسبة</string>
+    <string name="t_translating">جارٍ الترجمة عبر %1$s…</string>
+    <string name="translate_prompt_ar">ترجم كل النص الموجود في هذه الصورة إلى العربية. اكتب الترجمة فقط.</string>
+    <string name="translate_prompt_en">Translate all the text in this image into English. Reply with the translation only.</string>
+    <string name="split">فتح الذكاء الاصطناعي بتقسيم الشاشة</string>
+    <string name="split_hint">تنقسم الشاشة إلى نصفين: ما كنت تفعله في جهة، والذكاء الاصطناعي في الجهة الأخرى. عند تفعيله يُستخدم بدلًا من النافذة المنبثقة.</string>
+    <string name="tr_title">الترجمة</string>
+    <string name="tr_desc">يرسل زر الترجمة الشاشة (أو الجزء المحدد) في محادثة جديدة لا تحل محل محادثتك اليومية.</string>
+    <string name="tr_ai">الترجمة عبر</string>
+    <string name="tr_lang">الترجمة إلى</string>
+    <string name="tr_lang_ar">العربية</string>
+    <string name="tr_lang_en">الإنجليزية</string>
+    <string name="calc_open">فتح الحاسبة</string>
 </resources>

@@ -36,17 +36,19 @@ jobs:
       - name: Build
         run: gradle assembleRelease --no-daemon
 
-      - name: Rename APK
-        run: cp app/build/outputs/apk/release/app-release.apk ScreenAsk-${{ github.run_number }}.apk
+      - name: Rename APKs
+        run: |
+          cp app/build/outputs/apk/tablet/release/app-tablet-release.apk ScreenAsk-tablet-${{ github.run_number }}.apk
+          cp app/build/outputs/apk/phone/release/app-phone-release.apk ScreenAsk-phone-${{ github.run_number }}.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: ScreenAsk-${{ github.run_number }}
-          path: ScreenAsk-${{ github.run_number }}.apk
+          path: ScreenAsk-*-${{ github.run_number }}.apk
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
           name: ScreenAsk build ${{ github.run_number }}
-          files: ScreenAsk-${{ github.run_number }}.apk
+          files: ScreenAsk-*-${{ github.run_number }}.apk

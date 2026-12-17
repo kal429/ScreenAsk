@@ -96,6 +96,13 @@ final class OverlayUi {
         newChat.setText(R.string.s_new_chat);
         newChat.setTextColor(Color.WHITE);
         actions.addView(newChat, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        actions.addView(action(R.string.s_translate, v -> send(null, true)));
+        if (BuildConfig.HAS_CALCULATOR) {
+            actions.addView(action(R.string.s_calc, v -> {
+                CalculatorActivity.open(ctx);
+                host.close();
+            }));
+        }
         actions.addView(action(R.string.s_clear, v -> draw.clearSelection()));
         actions.addView(action(R.string.s_settings, v -> {
             ctx.startActivity(new Intent(ctx, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -168,6 +175,11 @@ final class OverlayUi {
     }
 
     private void send(AiTarget t) {
+        send(t, false);
+    }
+
+    /** Sends the screen (or the selected box) to an AI, or to the translation AI when translate is true. */
+    private void send(AiTarget t, boolean translate) {
         if (busy) return;
         if (shot == null) {
             toast(ctx.getString(R.string.s_no_shot));
@@ -189,7 +201,10 @@ final class OverlayUi {
             } catch (Exception ignored) {
             }
             final Uri result = uri;
-            main.post(() -> deliver(t, result, forceNew, text));
+            main.post(() -> {
+                if (translate) deliverTranslation(result);
+                else deliver(t, result, forceNew, text);
+            });
         }).start();
     }
 
@@ -213,6 +228,22 @@ final class OverlayUi {
             default:
                 break;
         }
+        host.close();
+    }
+
+    private void deliverTranslation(Uri uri) {
+        if (uri == null) {
+            busy = false;
+            toast(ctx.getString(R.string.t_error));
+            return;
+        }
+        AiTarget t = AiTarget.fromKey(Store.translateAi(ctx));
+        if (Dispatcher.translate(ctx, uri) == Dispatcher.APP_MISSING) {
+            busy = false;
+            toast(ctx.getString(R.string.t_app_missing, t.label));
+            return;
+        }
+        toast(ctx.getString(R.string.t_translating, t.label));
         host.close();
     }
 

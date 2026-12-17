@@ -118,6 +118,42 @@ public class AutoSendService extends AccessibilityService {
         }
     }
 
+    /**
+     * Split screen: splits the current app, then opens the AI app in the other half.
+     * Returns false when the service is off (the caller then opens the app normally).
+     */
+    static boolean launchSplit(Intent i) {
+        AutoSendService s = instance;
+        if (s == null) return false;
+        Intent copy = new Intent(i).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT);
+        boolean already = s.isSplit();
+        // Wait for ScreenAsk's own screen to close so the app underneath is the one that gets split.
+        s.handler.postDelayed(() -> {
+            if (!already) s.performGlobalAction(GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN);
+            s.handler.postDelayed(() -> {
+                try {
+                    s.startActivity(copy);
+                } catch (RuntimeException e) {
+                    Log.d(TAG, "split launch failed: " + e);
+                }
+            }, already ? 0 : 900);
+        }, 350);
+        return true;
+    }
+
+    /** True when two app windows are already side by side. */
+    private boolean isSplit() {
+        int apps = 0;
+        for (android.view.accessibility.AccessibilityWindowInfo w : getWindows()) {
+            if (w.getType() != android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION) continue;
+            android.graphics.Rect b = new android.graphics.Rect();
+            w.getBoundsInScreen(b);
+            if (b.width() < getResources().getDisplayMetrics().widthPixels * 0.9f
+                    && b.height() > getResources().getDisplayMetrics().heightPixels * 0.5f) apps++;
+        }
+        return apps >= 2;
+    }
+
     /** Called by the Quick Settings tile. Returns false when the service is not running. */
     static boolean captureFromTile() {
         AutoSendService s = instance;
@@ -165,6 +201,31 @@ public class AutoSendService extends AccessibilityService {
                     Toast.makeText(this, R.string.t_copied, Toast.LENGTH_LONG).show();
                 } else {
                     Toast.makeText(this, getString(R.string.t_quick_sent, t.label), Toast.LENGTH_SHORT).show();
+                }
+            });
+        }).start();
+    }
+
+    /** Sends the whole screen to the translation AI (the handle's Translate choice). */
+    private void quickTranslate(Bitmap bmp) {
+        final android.content.Context app = getApplicationContext();
+        new Thread(() -> {
+            android.net.Uri uri = null;
+            try {
+                uri = ShotProvider.uriFor(Dispatcher.save(app, bmp));
+            } catch (Exception ignored) {
+            }
+            final android.net.Uri u = uri;
+            handler.post(() -> {
+                if (u == null) {
+                    Toast.makeText(this, R.string.t_error, Toast.LENGTH_LONG).show();
+                    return;
+                }
+                AiTarget t = AiTarget.fromKey(Store.translateAi(this));
+                if (Dispatcher.translate(this, u) == Dispatcher.APP_MISSING) {
+                    Toast.makeText(this, getString(R.string.t_app_missing, t.label), Toast.LENGTH_LONG).show();
+                } else {
+                    Toast.makeText(this, getString(R.string.t_translating, t.label), Toast.LENGTH_SHORT).show();
                 }
             });
         }).start();
@@ -244,6 +305,16 @@ public class AutoSendService extends AccessibilityService {
             @Override
             public void quickSend(AiTarget t) {
                 takeShot(b -> AutoSendService.this.quickSend(t, b));
+            }
+
+            @Override
+            public void translate() {
+                takeShot(b -> AutoSendService.this.quickTranslate(b));
+            }
+
+            @Override
+            public void calculator() {
+                CalculatorActivity.open(AutoSendService.this);
             }
         });
         quick.update();

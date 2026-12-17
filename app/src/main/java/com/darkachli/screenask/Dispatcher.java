@@ -71,6 +71,32 @@ final class Dispatcher {
     }
 
     static int send(Context c, AiTarget t, Uri image, boolean forceNewChat, String caption) {
+        return send(c, t, image, forceNewChat, caption, false);
+    }
+
+    /** Translation: a one-off new chat that does not replace the daily chat. */
+    static int translate(Context c, Uri image) {
+        AiTarget t = AiTarget.fromKey(Store.translateAi(c));
+        String prompt = c.getString(Store.translateLang(c).equals("en") ? R.string.translate_prompt_en : R.string.translate_prompt_ar);
+        return send(c, t, image, true, prompt, true);
+    }
+
+    /**
+     * Opens an AI app: next to the current app in split screen, in a pop-up window, or full screen,
+     * as set in the settings. Returns false if the app cannot open the intent.
+     */
+    private static boolean launch(Context c, Intent i) {
+        if (i.resolveActivity(c.getPackageManager()) == null) return false;
+        if (Store.split(c) && AutoSendService.launchSplit(i)) return true;
+        try {
+            c.startActivity(i, launchOptions(c));
+            return true;
+        } catch (ActivityNotFoundException e) {
+            return false;
+        }
+    }
+
+    static int send(Context c, AiTarget t, Uri image, boolean forceNewChat, String caption, boolean oneOff) {
         boolean service = AutoSendService.isRunning();
         boolean auto = Store.autoSend(c) && service;
         String text = caption == null ? "" : caption.trim();
@@ -78,7 +104,7 @@ final class Dispatcher {
                 + " force=" + forceNewChat + " session=" + Store.sessionActive(c, t));
         ClipData clip = ClipData.newUri(c.getContentResolver(), "Screenshot", image);
 
-        if (forceNewChat || !Store.sessionActive(c, t)) {
+        if (oneOff || forceNewChat || !Store.sessionActive(c, t)) {
             Intent share = new Intent(Intent.ACTION_SEND)
                     .setType("image/png")
                     .putExtra(Intent.EXTRA_STREAM, image)
@@ -86,17 +112,15 @@ final class Dispatcher {
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
             if (!text.isEmpty()) share.putExtra(Intent.EXTRA_TEXT, text);
             share.setClipData(clip);
-            try {
-                c.startActivity(share, launchOptions(c));
-            } catch (ActivityNotFoundException e) {
-                return APP_MISSING;
-            }
-            if (Store.keepSameChat(c)) Store.startSession(c, t);
+            if (!launch(c, share)) return APP_MISSING;
+            if (Store.keepSameChat(c) && !oneOff) Store.startSession(c, t);
 
             // Claude shows its own "Send to" sheet: pick New session or a chat in the chosen project.
             int pick = 0;
             long life = Pending.LIFETIME_MS;
-            if (t == AiTarget.CLAUDE) {
+            if (t == AiTarget.CLAUDE && oneOff) {
+                pick = 1; // translation: always a new session in Claude's "Send to" sheet
+            } else if (t == AiTarget.CLAUDE) {
                 int mode = Store.claudeMode(c);
                 if (mode == Store.CLAUDE_NEW) pick = 1;
                 else if (mode == Store.CLAUDE_PROJECT && !Store.claudeProject(c).isEmpty()) pick = 2;
@@ -115,7 +139,7 @@ final class Dispatcher {
         ClipboardManager cm = c.getSystemService(ClipboardManager.class);
         if (cm != null) cm.setPrimaryClip(clip);
         launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        c.startActivity(launch, launchOptions(c));
+        if (!launch(c, launch)) return APP_MISSING;
         boolean openLatest = service && t == AiTarget.GEMINI;
         if (auto) {
             Pending.set(t, true, true, text, 0, "", Pending.LIFETIME_MS, openLatest);

@@ -36,6 +36,9 @@ public class MainActivity extends Activity {
     private Switch autoSwitch;
     private Switch popupSwitch;
     private Switch handleSwitch;
+    private Switch splitSwitch;
+    private RadioGroup trAiGroup;
+    private RadioGroup trLangGroup;
     private RadioGroup handleGroup;
     private Switch keepSwitch;
     private RadioGroup claudeGroup;
@@ -175,6 +178,51 @@ public class MainActivity extends Activity {
         root.addView(popupSwitch);
         root.addView(text(getString(R.string.popup_hint), 14, false));
 
+        splitSwitch = new Switch(this);
+        splitSwitch.setText(R.string.split);
+        splitSwitch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        splitSwitch.setPadding(0, dp(16), 0, dp(4));
+        splitSwitch.setOnCheckedChangeListener((b, on) -> Store.setSplit(this, on));
+        root.addView(splitSwitch);
+        root.addView(text(getString(R.string.split_hint), 14, false));
+
+        // Translation: which AI, and into which language
+        root.addView(header(R.string.tr_title));
+        root.addView(text(getString(R.string.tr_desc), 14, false));
+        root.addView(text(getString(R.string.tr_ai), 15, true));
+        trAiGroup = new RadioGroup(this);
+        for (AiTarget t : AiTarget.values()) {
+            RadioButton rb = new RadioButton(this);
+            rb.setId(View.generateViewId());
+            rb.setTag(t.key);
+            rb.setText(t.label);
+            trAiGroup.addView(rb);
+        }
+        trAiGroup.setOnCheckedChangeListener((g, id) -> {
+            View v = g.findViewById(id);
+            if (v != null) Store.setTranslateAi(this, (String) v.getTag());
+        });
+        root.addView(trAiGroup);
+        root.addView(text(getString(R.string.tr_lang), 15, true));
+        trLangGroup = new RadioGroup(this);
+        String[][] langs = {{"ar", getString(R.string.tr_lang_ar)}, {"en", getString(R.string.tr_lang_en)}};
+        for (String[] l : langs) {
+            RadioButton rb = new RadioButton(this);
+            rb.setId(View.generateViewId());
+            rb.setTag(l[0]);
+            rb.setText(l[1]);
+            trLangGroup.addView(rb);
+        }
+        trLangGroup.setOnCheckedChangeListener((g, id) -> {
+            View v = g.findViewById(id);
+            if (v != null) Store.setTranslateLang(this, (String) v.getTag());
+        });
+        root.addView(trLangGroup);
+
+        if (BuildConfig.HAS_CALCULATOR) {
+            root.addView(button(R.string.calc_open, v -> CalculatorActivity.open(this)));
+        }
+
         root.addView(header(R.string.chats_title));
         keepSwitch = new Switch(this);
         keepSwitch.setText(R.string.keep_same);
@@ -249,6 +297,9 @@ public class MainActivity extends Activity {
         autoSwitch.setChecked(Store.autoSend(this));
         popupSwitch.setChecked(Store.popup(this));
         handleSwitch.setChecked(Store.handleEnabled(this));
+        splitSwitch.setChecked(Store.split(this));
+        checkByTag(trAiGroup, Store.translateAi(this));
+        checkByTag(trLangGroup, Store.translateLang(this));
         for (int i = 0; i < handleGroup.getChildCount(); i++) {
             View v = handleGroup.getChildAt(i);
             if ((Integer) v.getTag() == Store.handlePos(this)) handleGroup.check(v.getId());
@@ -332,6 +383,13 @@ public class MainActivity extends Activity {
                 .putExtra(":settings:fragment_args_key", key)
                 .putExtra(":settings:show_fragment_args", args);
         open(i);
+    }
+
+    private static void checkByTag(RadioGroup g, Object tag) {
+        for (int i = 0; i < g.getChildCount(); i++) {
+            View v = g.getChildAt(i);
+            if (tag.equals(v.getTag())) g.check(v.getId());
+        }
     }
 
     private void openDefaultApps() {

@@ -37,6 +37,15 @@
             android:theme="@style/CaptureTheme"
             android:windowSoftInputMode="adjustResize|stateHidden" />
 
+        <activity
+            android:name=".CalculatorActivity"
+            android:exported="false"
+            android:label="@string/s_calc"
+            android:launchMode="singleTask"
+            android:resizeableActivity="true"
+            android:taskAffinity="com.darkachli.screenask.calculator"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+
         <service
             android:name=".CaptureTile"
             android:exported="true"

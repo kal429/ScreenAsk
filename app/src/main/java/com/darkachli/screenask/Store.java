@@ -25,6 +25,9 @@ public final class Store {
     private static final String KEY_DIAG = "autosend_diag";
     private static final String KEY_POPUP = "popup_window";
     private static final String KEY_HANDLE = "quick_handle";
+    private static final String KEY_SPLIT = "split_screen";
+    private static final String KEY_TR_AI = "translate_ai";
+    private static final String KEY_TR_LANG = "translate_lang";
     private static final String KEY_HANDLE_POS = "quick_handle_pos";
 
     private Store() {
@@ -74,6 +77,33 @@ public final class Store {
 
     public static void setPopup(Context c, boolean on) {
         prefs(c).edit().putBoolean(KEY_POPUP, on).apply();
+    }
+
+    /** Open the AI app next to the current app (split screen) instead of over it. */
+    public static boolean split(Context c) {
+        return prefs(c).getBoolean(KEY_SPLIT, false);
+    }
+
+    public static void setSplit(Context c, boolean on) {
+        prefs(c).edit().putBoolean(KEY_SPLIT, on).apply();
+    }
+
+    /** Which AI translates (AiTarget key). */
+    public static String translateAi(Context c) {
+        return prefs(c).getString(KEY_TR_AI, AiTarget.CLAUDE.key);
+    }
+
+    public static void setTranslateAi(Context c, String key) {
+        prefs(c).edit().putString(KEY_TR_AI, key).apply();
+    }
+
+    /** Translation target language: "ar" or "en". */
+    public static String translateLang(Context c) {
+        return prefs(c).getString(KEY_TR_LANG, "ar");
+    }
+
+    public static void setTranslateLang(Context c, String lang) {
+        prefs(c).edit().putString(KEY_TR_LANG, lang).apply();
     }
 
     /** Show ScreenAsk's own handle (tap/long-press: full screen; drag: quick send). On by default. */
