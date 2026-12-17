@@ -136,6 +136,9 @@ final class Ui {
         TextView t = new TextView(c);
         t.setTextAppearance(appearance);
         t.setTextColor(color);
+        // Align by the app's language, not by the first word: "Claude: …" in Arabic still starts on the right.
+        t.setTextDirection(View.TEXT_DIRECTION_LOCALE);
+        t.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
         t.setText(s);
         return t;
     }
