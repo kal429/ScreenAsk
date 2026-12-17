@@ -31,6 +31,7 @@ public final class Store {
     private static final String KEY_TR_AI = "translate_ai";
     private static final String KEY_TR_LANG = "translate_lang";
     private static final String KEY_TR_MODE = "translate_mode";
+    private static final String KEY_TR_TARGET = "translate_target";
     private static final String KEY_HANDLE_POS = "quick_handle_pos";
 
     private Store() {
@@ -153,6 +154,15 @@ public final class Store {
 
     public static void setTranslateLang(Context c, String lang) {
         prefs(c).edit().putString(KEY_TR_LANG, lang).apply();
+    }
+
+    /** The language on-device translation writes in (an ML Kit language code). Arabic unless the user picks another. */
+    public static String translateTarget(Context c) {
+        return prefs(c).getString(KEY_TR_TARGET, "ar");
+    }
+
+    public static void setTranslateTarget(Context c, String lang) {
+        prefs(c).edit().putString(KEY_TR_TARGET, lang).apply();
     }
 
     /** How Translate works: "device" (in place, on the device; the default) or "ai" (sent to the AI app). */

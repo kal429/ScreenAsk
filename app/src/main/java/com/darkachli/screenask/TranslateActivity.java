@@ -1,6 +1,7 @@
 package com.darkachli.screenask;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -13,7 +14,6 @@ import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.drawable.GradientDrawable;
-import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -23,6 +23,7 @@ import android.text.TextDirectionHeuristics;
 import android.text.TextPaint;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -45,16 +46,21 @@ import com.google.mlkit.vision.text.TextRecognition;
 import com.google.mlkit.vision.text.TextRecognizer;
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
 
-import java.io.File;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * One-tap translation in place, like Google Lens: the screenshot stays where it is and each block of text
  * is covered by its translation, in the same spot. Reading and translating happen on the device
- * (the language pack is downloaded once). Text the device cannot read can still go to the AI.
+ * (the language pack is downloaded once). The source language is detected by itself unless the user picks one,
+ * and the user picks the language to translate into (Arabic by default). Tapping a translation copies it.
  */
 public class TranslateActivity extends Activity {
 
@@ -65,10 +71,20 @@ public class TranslateActivity extends Activity {
     private Rect area; // only translate inside this box (null = whole screen)
     private final List<Block> blocks = new ArrayList<>();
     private boolean showOriginal = false;
-    private String target;
+    private String target;      // language to translate into
+    private String source;      // language picked by the user, or null to detect it
+    private String detected;    // language found by detection
+    private Block flashed;      // the block just copied, outlined for a moment
+    private int run;            // counts translation runs, so a late answer from an older run is ignored
+
+    /** Languages written in Latin script: the only ones the on-device reader can read. */
+    private static final Set<String> READABLE = new HashSet<>(Arrays.asList(
+            "af", "ca", "cs", "cy", "da", "de", "en", "eo", "es", "et", "fi", "fr", "ga", "gl", "hr", "ht", "hu",
+            "id", "is", "it", "lt", "lv", "ms", "mt", "nl", "no", "pl", "pt", "ro", "sk", "sl", "sq", "sv", "sw",
+            "tl", "tr", "vi"));
 
     private ShotView view;
-    private TextView status, original, langBtn;
+    private TextView status, original, srcBtn, tgtBtn;
     private TextRecognizer recognizer;
     private LanguageIdentifier identifier;
     private Translator translator;
@@ -115,7 +131,8 @@ public class TranslateActivity extends Activity {
             return;
         }
         shot = b.getConfig() == Bitmap.Config.HARDWARE ? b.copy(Bitmap.Config.ARGB_8888, false) : b;
-        target = Store.translateLang(this);
+        target = Store.translateTarget(this);
+        if (TranslateLanguage.fromLanguageTag(target) == null) target = TranslateLanguage.ARABIC;
 
         FrameLayout root = new FrameLayout(this);
         view = new ShotView(this);
@@ -127,16 +144,21 @@ public class TranslateActivity extends Activity {
         bar.setPadding(dp(6), dp(4), dp(6), dp(4));
         bar.setBackground(pill(0xEE202124));
         bar.setElevation(dp(6));
-        langBtn = barButton("", v -> switchLanguage());
+        srcBtn = barButton("", v -> pickSource());
+        tgtBtn = barButton("", v -> pickTarget());
+        TextView arrow = barButton(getResources().getConfiguration().getLayoutDirection() == View.LAYOUT_DIRECTION_RTL
+                ? "←" : "→", null);
+        arrow.setPadding(dp(2), dp(8), dp(2), dp(8));
         original = barButton(getString(R.string.tl_original), v -> {
             showOriginal = !showOriginal;
             original.setText(showOriginal ? R.string.tl_translated : R.string.tl_original);
             view.invalidate();
         });
-        bar.addView(langBtn);
+        bar.addView(srcBtn);
+        bar.addView(arrow);
+        bar.addView(tgtBtn);
         bar.addView(original);
         bar.addView(barButton(getString(R.string.tl_copy), v -> copyAll()));
-        bar.addView(barButton(getString(R.string.tl_ai), v -> askAi()));
         bar.addView(barButton("✕", v -> finish()));
         FrameLayout.LayoutParams barLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP | Gravity.CENTER_HORIZONTAL);
@@ -168,7 +190,7 @@ public class TranslateActivity extends Activity {
             return insets;
         });
         setContentView(root);
-        updateLangButton();
+        updateLangButtons();
         readText();
     }
 
@@ -199,7 +221,7 @@ public class TranslateActivity extends Activity {
         t.setTextColor(Color.WHITE);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         t.setPadding(dp(12), dp(8), dp(12), dp(8));
-        t.setOnClickListener(l);
+        if (l != null) t.setOnClickListener(l);
         return t;
     }
 
@@ -208,8 +230,80 @@ public class TranslateActivity extends Activity {
         status.setVisibility(s == null ? View.GONE : View.VISIBLE);
     }
 
-    private void updateLangButton() {
-        langBtn.setText(target.equals("ar") ? "إلى العربية" : "To English");
+    /** The language's name in the user's language, e.g. "French" or "الفرنسية". */
+    private static String langName(String code) {
+        Locale ui = Locale.getDefault();
+        String n = Locale.forLanguageTag(code).getDisplayLanguage(ui);
+        if (n == null || n.isEmpty()) return code;
+        return n.substring(0, 1).toUpperCase(ui) + n.substring(1);
+    }
+
+    private void updateLangButtons() {
+        String src;
+        if (source != null) src = langName(source);
+        else if (detected != null) src = getString(R.string.tl_auto_found, langName(detected));
+        else src = getString(R.string.tl_auto);
+        srcBtn.setText(src + " ▾");
+        tgtBtn.setText(langName(target) + " ▾");
+    }
+
+    /** All languages that can be translated into, Arabic and English first, the rest by name. */
+    private static List<String> sortedLanguages(boolean readableOnly) {
+        List<String> all = new ArrayList<>();
+        for (String c : TranslateLanguage.getAllLanguages()) {
+            if (readableOnly && !READABLE.contains(c)) continue;
+            if (!c.equals("ar") && !c.equals("en")) all.add(c);
+        }
+        Collections.sort(all, (a, b) -> langName(a).compareToIgnoreCase(langName(b)));
+        all.add(0, "en");
+        if (!readableOnly) all.add(0, "ar");
+        return all;
+    }
+
+    /** The source button: detect the language by itself, or a language the user picks. */
+    private void pickSource() {
+        final List<String> codes = sortedLanguages(true);
+        String[] names = new String[codes.size() + 1];
+        names[0] = getString(R.string.tl_auto_pick);
+        int checked = 0;
+        for (int k = 0; k < codes.size(); k++) {
+            names[k + 1] = langName(codes.get(k));
+            if (codes.get(k).equals(source)) checked = k + 1;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.tl_from)
+                .setSingleChoiceItems(names, checked, (d, which) -> {
+                    d.dismiss();
+                    String pick = which == 0 ? null : codes.get(which - 1);
+                    if (pick == null ? source == null : pick.equals(source)) return;
+                    source = pick;
+                    retranslate();
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    /** The target button: the language to translate into. The choice is kept for next time. */
+    private void pickTarget() {
+        final List<String> codes = sortedLanguages(false);
+        String[] names = new String[codes.size()];
+        int checked = 0;
+        for (int k = 0; k < codes.size(); k++) {
+            names[k] = langName(codes.get(k));
+            if (codes.get(k).equals(target)) checked = k;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.tl_to)
+                .setSingleChoiceItems(names, checked, (d, which) -> {
+                    d.dismiss();
+                    String pick = codes.get(which);
+                    if (pick.equals(target)) return;
+                    target = pick;
+                    Store.setTranslateTarget(this, target);
+                    retranslate();
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
     }
 
     // ---------- Step 1: read the text on the screen ----------
@@ -234,12 +328,18 @@ public class TranslateActivity extends Activity {
                         setStatus(getString(R.string.tl_none));
                         return;
                     }
-                    detectLanguage();
+                    startTranslation();
                 })
                 .addOnFailureListener(e -> setStatus(getString(R.string.tl_none)));
     }
 
     // ---------- Step 2: which language is it? ----------
+
+    private void startTranslation() {
+        run++;
+        if (source != null) translate(source);
+        else detectLanguage();
+    }
 
     private void detectLanguage() {
         StringBuilder all = new StringBuilder();
@@ -247,10 +347,15 @@ public class TranslateActivity extends Activity {
             if (all.length() > 2000) break;
             all.append(b.text).append(". ");
         }
-        identifier = LanguageIdentification.getClient();
+        if (identifier == null) identifier = LanguageIdentification.getClient();
+        final int mine = run;
         identifier.identifyLanguage(all.toString())
-                .addOnSuccessListener(code -> translate(code))
-                .addOnFailureListener(e -> translate("en"));
+                .addOnSuccessListener(code -> {
+                    if (mine == run) translate(code);
+                })
+                .addOnFailureListener(e -> {
+                    if (mine == run) translate("en");
+                });
     }
 
     // ---------- Step 3: translate each block ----------
@@ -258,9 +363,13 @@ public class TranslateActivity extends Activity {
     private void translate(String code) {
         String src = "und".equals(code) ? null : TranslateLanguage.fromLanguageTag(code);
         if (src == null) src = TranslateLanguage.ENGLISH;
-        String tgt = target.equals("ar") ? TranslateLanguage.ARABIC : TranslateLanguage.ENGLISH;
+        if (source == null) detected = src;
+        updateLangButtons();
+        String tgt = target;
         if (src.equals(tgt)) {
-            setStatus(getString(R.string.tl_same));
+            if (translator != null) translator.close();
+            translator = null;
+            setStatus(getString(R.string.tl_same, langName(tgt)));
             return;
         }
         if (translator != null) translator.close();
@@ -286,70 +395,68 @@ public class TranslateActivity extends Activity {
                         }
                         showOriginal = false;
                         original.setText(R.string.tl_original);
-                        setStatus(null);
+                        setStatus(getString(R.string.tl_tap_hint));
+                        main.removeCallbacksAndMessages(null);
+                        main.postDelayed(() -> {
+                            if (getString(R.string.tl_tap_hint).contentEquals(status.getText())) setStatus(null);
+                        }, 3500);
                         view.invalidate();
                     });
                 })
                 .addOnFailureListener(e -> setStatus(getString(R.string.tl_no_pack)));
     }
 
-    /** The language button: switch between translating into Arabic and into English. */
-    private void switchLanguage() {
-        target = target.equals("ar") ? "en" : "ar";
-        Store.setTranslateLang(this, target);
-        updateLangButton();
+    /** Translate again after the user changed a language. */
+    private void retranslate() {
+        detected = null;
+        updateLangButtons();
         if (blocks.isEmpty()) return;
         for (Block b : blocks) {
             b.translated = null;
             b.layout = null;
         }
         view.invalidate();
-        detectLanguage();
+        startTranslation();
     }
 
     // ---------- Actions ----------
 
-    private void copyAll() {
-        StringBuilder sb = new StringBuilder();
-        for (Block b : blocks) {
-            String t = !showOriginal && b.translated != null ? b.translated : b.text;
-            if (sb.length() > 0) sb.append('\n');
-            sb.append(t);
-        }
-        if (sb.length() == 0) return;
+    private String shownText(Block b) {
+        return !showOriginal && b.translated != null ? b.translated : b.text;
+    }
+
+    private void copy(String text) {
         ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-        cm.setPrimaryClip(ClipData.newPlainText("ScreenAsk", sb.toString()));
+        cm.setPrimaryClip(ClipData.newPlainText("ScreenAsk", text));
         Toast.makeText(this, R.string.tl_copied, Toast.LENGTH_SHORT).show();
     }
 
-    /** Fallback: send the screen (or the box) to the translation AI, the old way. */
-    private void askAi() {
-        final Bitmap src = shot;
-        final Rect crop = area;
-        final Context app = getApplicationContext();
-        new Thread(() -> {
-            Uri uri = null;
-            try {
-                Bitmap b = crop != null ? Bitmap.createBitmap(src, crop.left, crop.top, crop.width(), crop.height()) : src;
-                File f = Dispatcher.save(app, b);
-                uri = ShotProvider.uriFor(f);
-            } catch (Exception ignored) {
-            }
-            final Uri u = uri;
-            main.post(() -> {
-                if (u == null) {
-                    Toast.makeText(app, R.string.t_error, Toast.LENGTH_LONG).show();
-                    return;
+    private void copyAll() {
+        StringBuilder sb = new StringBuilder();
+        for (Block b : blocks) {
+            if (sb.length() > 0) sb.append('\n');
+            sb.append(shownText(b));
+        }
+        if (sb.length() > 0) copy(sb.toString());
+    }
+
+    /** Tapping a block copies what it shows, and outlines it for a moment. */
+    private void copyAt(float x, float y) {
+        for (int k = blocks.size() - 1; k >= 0; k--) {
+            Block b = blocks.get(k);
+            RectF r = b.drawBox != null ? b.drawBox : new RectF(b.box);
+            if (!r.contains(x, y)) continue;
+            copy(shownText(b));
+            flashed = b;
+            view.invalidate();
+            view.postDelayed(() -> {
+                if (flashed == b) {
+                    flashed = null;
+                    view.invalidate();
                 }
-                AiTarget t = AiTarget.fromKey(Store.translateAi(app));
-                if (Dispatcher.translate(app, u) == Dispatcher.APP_MISSING) {
-                    Toast.makeText(app, getString(R.string.t_app_missing, t.label), Toast.LENGTH_LONG).show();
-                } else {
-                    Toast.makeText(app, getString(R.string.t_translating, t.label), Toast.LENGTH_SHORT).show();
-                    finish();
-                }
-            });
-        }).start();
+            }, 700);
+            return;
+        }
     }
 
     // ---------- Drawing ----------
@@ -415,10 +522,28 @@ public class TranslateActivity extends Activity {
     /** Shows the screenshot exactly where the screen was, with the translations drawn on top. */
     private final class ShotView extends View {
         private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint outline = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final int[] loc = new int[2];
+        private float downX, downY;
 
         ShotView(Context c) {
             super(c);
+            outline.setStyle(Paint.Style.STROKE);
+            outline.setStrokeWidth(dp(3));
+            outline.setColor(0xFF4285F4);
+        }
+
+        @Override
+        public boolean onTouchEvent(MotionEvent e) {
+            if (e.getAction() == MotionEvent.ACTION_DOWN) {
+                downX = e.getX();
+                downY = e.getY();
+            } else if (e.getAction() == MotionEvent.ACTION_UP
+                    && Math.abs(e.getX() - downX) < dp(12) && Math.abs(e.getY() - downY) < dp(12)) {
+                getLocationOnScreen(loc);
+                copyAt(e.getX() + loc[0], e.getY() + loc[1]);
+            }
+            return true;
         }
 
         @Override
@@ -438,6 +563,10 @@ public class TranslateActivity extends Activity {
                     b.layout.draw(c);
                     c.restore();
                 }
+            }
+            if (flashed != null) {
+                RectF r = flashed.drawBox != null && !showOriginal ? flashed.drawBox : new RectF(flashed.box);
+                c.drawRoundRect(r, dp(4), dp(4), outline);
             }
             c.restore();
         }

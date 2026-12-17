@@ -149,13 +149,18 @@
     <string name="tr_mode_ai">Send to the AI app below (understands any language and handwriting)</string>
     <string name="tl_original">Original</string>
     <string name="tl_translated">Translation</string>
-    <string name="tl_copy">Copy</string>
-    <string name="tl_ai">Ask AI</string>
+    <string name="tl_copy">Copy all</string>
     <string name="tl_reading">Reading the text…</string>
     <string name="tl_preparing">Preparing the language pack (downloads once)…</string>
     <string name="tl_translating">Translating…</string>
-    <string name="tl_none">No text the device can read here. On-device reading supports Latin-script text (English, French…) but not Arabic. Tap \"Ask AI\".</string>
-    <string name="tl_same">This text is already in the chosen language. Tap the language button to switch.</string>
-    <string name="tl_no_pack">The language pack could not be downloaded. Check the internet, or tap \"Ask AI\".</string>
+    <string name="tl_none">No text the device can read here. On-device reading supports Latin-script text (English, French…) but not Arabic.</string>
+    <string name="tl_same">This text is already in %1$s. Pick another language at the top.</string>
+    <string name="tl_no_pack">The language pack could not be downloaded. Check the internet connection.</string>
     <string name="tl_copied">Copied</string>
+    <string name="tl_auto">Detect language</string>
+    <string name="tl_auto_found">%1$s (detected)</string>
+    <string name="tl_auto_pick">Detect language automatically</string>
+    <string name="tl_from">Translate from</string>
+    <string name="tl_to">Translate into</string>
+    <string name="tl_tap_hint">Tap any translation to copy it</string>
 </resources>
