@@ -195,6 +195,22 @@ public class MainActivity extends Activity {
         // Translation: which AI, and into which language
         root.addView(header(R.string.tr_title));
         root.addView(text(getString(R.string.tr_desc), 14, false));
+        root.addView(text(getString(R.string.tr_mode), 15, true));
+        RadioGroup trModeGroup = new RadioGroup(this);
+        String[][] trModes = {{"device", getString(R.string.tr_mode_device)}, {"ai", getString(R.string.tr_mode_ai)}};
+        for (String[] m : trModes) {
+            RadioButton rb = new RadioButton(this);
+            rb.setId(View.generateViewId());
+            rb.setTag(m[0]);
+            rb.setText(m[1]);
+            trModeGroup.addView(rb);
+            if (m[0].equals(Store.translateMode(this))) rb.setChecked(true);
+        }
+        trModeGroup.setOnCheckedChangeListener((g, id) -> {
+            View v = g.findViewById(id);
+            if (v != null) Store.setTranslateMode(this, (String) v.getTag());
+        });
+        root.addView(trModeGroup);
         root.addView(text(getString(R.string.tr_ai), 15, true));
         trAiGroup = new RadioGroup(this);
         for (AiTarget t : AiTarget.values()) {

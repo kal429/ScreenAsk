@@ -137,6 +137,15 @@ final class Calc {
                 if (v == 0) throw new ArithmeticException("Math ERROR");
                 v = 1 / v;
             } else if (eat("%")) v = v / 100;
+            else if (eat("ˣ√(")) { // n-th root: 3ˣ√(8) = 2
+                double x = sum();
+                eat(")");
+                if (v == 0) throw new ArithmeticException("Math ERROR");
+                if (x < 0 && Math.abs(v % 2) == 1) v = -Math.pow(-x, 1 / v);
+                else if (x < 0) throw new ArithmeticException("Math ERROR");
+                else v = Math.pow(x, 1 / v);
+            }
+            else if (eat("°")) v = degrees ? v : Math.toRadians(v); // a value entered in degrees
             else return v;
         }
     }
@@ -144,6 +153,10 @@ final class Calc {
     /** a⁄b binds tighter than everything else, like Casio's fraction template. */
     private double fraction() {
         double v = primary();
+        if (eat("⌟")) { // mixed number: 1⌟1⁄2 = 1 + 1⁄2
+            double rest = fraction();
+            return v < 0 ? v - rest : v + rest;
+        }
         while (eat("⁄")) {
             double d = applyPostfix(primary()); // the denominator owns its ² ³ ! (2⁄3² = 2⁄9)
             if (d == 0) throw new ArithmeticException("Math ERROR");
@@ -153,7 +166,7 @@ final class Calc {
     }
 
     private static final String[] FACTOR_STARTS = {"(", "π", "e", "√", "∛", "Ans", "sin", "cos", "tan", "asin",
-            "acos", "atan", "ln", "log", "Abs", "Pol", "Rec", "∫", "d/dx", "Σ", "Ran#"};
+            "acos", "atan", "ln", "log", "Abs", "Pol", "Rec", "∫", "d/dx", "Σ", "Ran#", "RanInt"};
 
     private boolean startsFactor() {
         if (i >= s.length()) return false;
@@ -171,6 +184,14 @@ final class Calc {
         }
         if (eat("π")) return Math.PI;
         if (eat("Ans")) return ans;
+        if (eat("RanInt(")) {
+            double a = sum();
+            expect(",");
+            double b = sum();
+            expect(")");
+            if (a != Math.floor(a) || b != Math.floor(b) || b < a) throw new ArithmeticException("Math ERROR");
+            return a + Math.floor(Math.random() * (b - a + 1));
+        }
         if (eat("Ran#")) return Math.floor(Math.random() * 1000) / 1000.0;
         if (eat("√")) return checkSqrt(unaryArg());
         if (eat("∛")) return Math.cbrt(unaryArg());
@@ -381,6 +402,31 @@ final class Calc {
         double v = 1;
         for (double k = n; k > n - r; k--) v *= k;
         return v;
+    }
+
+    /** Prime factorisation for SHIFT FACT, e.g. 360 → 2³×3²×5. Null if not a whole number from 2 to 10¹⁰. */
+    static String factor(double v) {
+        if (v != Math.floor(v) || v < 2 || v > 1e10) return null;
+        long n = (long) v;
+        StringBuilder sb = new StringBuilder();
+        String sup = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+        for (long p = 2; p * p <= n; p++) {
+            int e = 0;
+            while (n % p == 0) {
+                n /= p;
+                e++;
+            }
+            if (e > 0) {
+                if (sb.length() > 0) sb.append('×');
+                sb.append(p);
+                if (e > 1) for (char ch : String.valueOf(e).toCharArray()) sb.append(sup.charAt(ch - '0'));
+            }
+        }
+        if (n > 1) {
+            if (sb.length() > 0) sb.append('×');
+            sb.append(n);
+        }
+        return sb.toString();
     }
 
     // ---------- Display ----------

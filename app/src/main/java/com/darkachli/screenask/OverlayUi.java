@@ -184,6 +184,12 @@ final class OverlayUi {
             toast(ctx.getString(R.string.s_no_shot));
             return;
         }
+        if (translate && Store.translateMode(ctx).equals("device")) {
+            // Translate in place, inside the selected box if there is one.
+            TranslateActivity.open(ctx, shot, draw.getCropRect());
+            host.close();
+            return;
+        }
         busy = true;
         final Bitmap src = shot;
         final Rect crop = draw.getCropRect();
