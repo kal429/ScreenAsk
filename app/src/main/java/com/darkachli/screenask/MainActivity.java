@@ -129,6 +129,30 @@ public class MainActivity extends Activity {
                 });
         c.addView(handleList, topGap(8));
 
+        // Which AI apps to use (chosen in setup; can be changed here any time)
+        c.addView(Ui.section(this, getString(R.string.ais_title)));
+        c.addView(Ui.note(this, getString(R.string.ais_desc)));
+        for (AiTarget t : AiTarget.values()) {
+            final AiTarget target = t;
+            MaterialSwitch sw = Ui.switchRow(c, t.label,
+                    Dispatcher.isInstalled(this, t) ? null : getString(R.string.chat_not_installed), null);
+            sw.setChecked(Store.aiEnabled(this, t));
+            sw.setOnCheckedChangeListener((b, on) -> {
+                java.util.List<AiTarget> chosen = new java.util.ArrayList<>();
+                for (AiTarget x : AiTarget.values()) {
+                    if (x == target ? on : Store.aiEnabled(this, x)) chosen.add(x);
+                }
+                if (chosen.isEmpty()) {
+                    b.setChecked(true);
+                    Toast.makeText(this, R.string.setup_ai_none, Toast.LENGTH_LONG).show();
+                    return;
+                }
+                Store.setEnabledAis(this, chosen);
+                AutoSendService.refreshHandle();
+                recreate(); // the chats, Claude and translation sections depend on this choice
+            });
+        }
+
         // Sending
         c.addView(Ui.section(this, getString(R.string.setup_send_title)));
         autoSwitch = Ui.switchRow(c, getString(R.string.setup_send_auto_on), getString(R.string.setup_send_auto_on_desc),
@@ -206,16 +230,6 @@ public class MainActivity extends Activity {
         c.addView(assistStatus, fullWidth(8));
         c.addView(Ui.button(this, Ui.OUTLINED, getString(R.string.btn_open_assistant), v -> openDefaultApps()));
 
-        // What auto-send saw the last time it could not finish.
-        c.addView(Ui.section(this, getString(R.string.diag_title)));
-        c.addView(Ui.note(this, getString(R.string.diag_desc)));
-        diag = Ui.text(this, com.google.android.material.R.style.TextAppearance_Material3_BodySmall, "", Ui.onSurfaceVariant(this));
-        diag.setTextIsSelectable(true);
-        c.addView(diag, topGap(4));
-        c.addView(Ui.button(this, Ui.PLAIN, getString(R.string.diag_clear), v -> {
-            Store.setDiagnostics(this, "");
-            diag.setText(R.string.diag_empty);
-        }));
 
         // The app's language
         if (Build.VERSION.SDK_INT >= 33) {
@@ -237,10 +251,29 @@ public class MainActivity extends Activity {
             c.addView(group);
         }
 
-        c.addView(Ui.section(this, getString(R.string.about_title)));
-        c.addView(Ui.note(this, getString(R.string.author)));
+        TextView about = Ui.section(this, getString(R.string.about_title));
+        c.addView(about);
+        c.addView(Ui.note(this, getString(R.string.about_text, BuildConfig.VERSION_NAME)));
         c.addView(Ui.button(this, Ui.OUTLINED, getString(R.string.setup_again),
                 v -> startActivity(new Intent(this, SetupActivity.class))));
+
+        // Troubleshooting log for auto-send: hidden; long-press "About" to show it.
+        LinearLayout diagBox = Ui.column(this);
+        diagBox.setVisibility(View.GONE);
+        diagBox.addView(Ui.section(this, getString(R.string.diag_title)));
+        diagBox.addView(Ui.note(this, getString(R.string.diag_desc)));
+        diag = Ui.text(this, com.google.android.material.R.style.TextAppearance_Material3_BodySmall, "", Ui.onSurfaceVariant(this));
+        diag.setTextIsSelectable(true);
+        diagBox.addView(diag, topGap(4));
+        diagBox.addView(Ui.button(this, Ui.PLAIN, getString(R.string.diag_clear), v -> {
+            Store.setDiagnostics(this, "");
+            diag.setText(R.string.diag_empty);
+        }));
+        c.addView(diagBox);
+        about.setOnLongClickListener(v -> {
+            diagBox.setVisibility(diagBox.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
+            return true;
+        });
         return root;
     }
 
