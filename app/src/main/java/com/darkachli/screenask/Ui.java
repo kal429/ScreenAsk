@@ -44,9 +44,13 @@ final class Ui {
 
     // ---------- Window ----------
 
-    /** Wallpaper colours, edge to edge, and system-bar icons that match light or dark. Call before building views. */
+    /** Wallpaper colours (Android 12+). Call first in onCreate, before super.onCreate. */
     static void prepare(Activity a) {
         DynamicColors.applyToActivityIfAvailable(a);
+    }
+
+    /** System-bar icons that match light or dark, and the surface colour behind them. Call after setContentView. */
+    static void styleWindow(Activity a) {
         boolean night = (a.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                 == Configuration.UI_MODE_NIGHT_YES;
         if (Build.VERSION.SDK_INT >= 30) {

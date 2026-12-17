@@ -107,6 +107,7 @@ public class SetupActivity extends Activity {
 
         Ui.padForBars(root);
         setContentView(root);
+        Ui.styleWindow(this);
         show();
     }
 

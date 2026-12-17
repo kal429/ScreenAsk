@@ -57,6 +57,7 @@ public class MainActivity extends Activity {
             return;
         }
         setContentView(buildUi());
+        Ui.styleWindow(this);
     }
 
     @Override
