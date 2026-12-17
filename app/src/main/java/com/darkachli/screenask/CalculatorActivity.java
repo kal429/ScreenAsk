@@ -371,7 +371,7 @@ public class CalculatorActivity extends Activity {
                     square(c, p, x + ts * 0.31f, mid, ts * 0.46f, false);
                     break;
                 case RAISED:
-                    square(c, p, x + ts * 0.21f, y - ts * 0.78f, ts * 0.32f, true);
+                    square(c, p, x + ts * 0.19f, y - ts * 0.64f, ts * 0.30f, true);
                     break;
                 case LOWERED:
                     square(c, p, x + ts * 0.21f, y + ts * 0.02f, ts * 0.32f, true);
