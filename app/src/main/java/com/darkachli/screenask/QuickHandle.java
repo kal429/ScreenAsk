@@ -198,18 +198,16 @@ final class QuickHandle {
      * Called often by the service: hides the handle while the keyboard is open, while ScreenAsk's own screen
      * shows or while an app is full screen (a video, a game), and keeps it in place when the screen turns.
      */
-    void tick(boolean keyboard, boolean ownScreen) {
+    void tick(boolean keyboard, boolean ownScreen, boolean fullScreen) {
         if (!handleAdded || moving) return;
         int[] s = screen();
         if (s[0] != lastW || s[1] != lastH) relayout();
-        setVisible(!keyboard && !ownScreen && !fullScreen());
+        setVisible(!keyboard && !ownScreen && !fullScreen);
     }
 
-    /** True while the app in front hides the status bar: a full-screen video, a game, a photo viewer. */
-    private boolean fullScreen() {
-        if (android.os.Build.VERSION.SDK_INT < 30) return false;
-        android.view.WindowInsets wi = handle.getRootWindowInsets();
-        return wi != null && !wi.isVisible(android.view.WindowInsets.Type.statusBars());
+    /** The screen size, for the service to judge window sizes against. */
+    int[] screenSize() {
+        return screen();
     }
 
     private void setHidden(boolean h) {
