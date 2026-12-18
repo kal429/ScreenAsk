@@ -187,7 +187,7 @@ public class CalculatorActivity extends Activity {
                         k("−", "Rec", "", "", "−", String.valueOf(REC), "")},
                 {k("0", "Rnd", "", "", "0", "#rnd", ""), k("•", "Ran#", "RanInt", "", ".", String.valueOf(RAN), String.valueOf(RANINT)),
                         k("×10ˣ", "π", "e", "", String.valueOf(EXP10), String.valueOf(PI), String.valueOf(EULER)),
-                        k("Ans", "DRG▶︎", "", "", String.valueOf(ANS), "#drg", ""), k("=", "", "", "", "#eq", "", "")},
+                        k("Ans", "DRG►", "", "", String.valueOf(ANS), "#drg", ""), k("=", "", "", "", "#eq", "", "")},
         };
         View gap = new View(this);
         root.addView(gap, new LinearLayout.LayoutParams(1, dp(6)));
@@ -1217,11 +1217,11 @@ public class CalculatorActivity extends Activity {
         String[] items = {
                 "MthIO" + on(mathIO), "LineIO" + on(!mathIO),
                 "Deg" + on(env.angle == Calc.DEG), "Rad" + on(env.angle == Calc.RAD), "Gra" + on(env.angle == Calc.GRA),
-                "Fix" + (fmt == Calc.FIX ? " " + fmtDigits + "  ◀︎" : ""), "Sci" + (fmt == Calc.SCI ? " " + fmtDigits + "  ◀︎" : ""),
-                "Norm" + (fmt == Calc.NORM1 ? " 1  ◀︎" : fmt == Calc.NORM2 ? " 2  ◀︎" : ""),
+                "Fix" + (fmt == Calc.FIX ? " " + fmtDigits + "  ◄" : ""), "Sci" + (fmt == Calc.SCI ? " " + fmtDigits + "  ◄" : ""),
+                "Norm" + (fmt == Calc.NORM1 ? " 1  ◄" : fmt == Calc.NORM2 ? " 2  ◄" : ""),
                 "ab/c" + on(mixedFrac), "d/c" + on(!mixedFrac),
                 "CMPLX: " + (polar ? "r∠θ" : "a+bi"), "STAT: Frequency " + (statFreq ? "On" : "Off"),
-                "Disp: " + (comma ? "Comma" : "Dot"), "CONT ◀︎▶︎"};
+                "Disp: " + (comma ? "Comma" : "Dot"), "CONT ◄►"};
         new AlertDialog.Builder(this).setTitle("SETUP").setItems(items, (d, w) -> {
             switch (w) {
                 case 0:
@@ -1278,7 +1278,7 @@ public class CalculatorActivity extends Activity {
                     });
                     return;
                 case 13:
-                    menu("CONT", new String[]{"◀︎ Light", "Normal", "Dark ▶︎"}, (d2, n) -> {
+                    menu("CONT", new String[]{"◄ Light", "Normal", "Dark ►"}, (d2, n) -> {
                         contrast = n;
                         savePrefs();
                         applyContrast();
@@ -1294,7 +1294,7 @@ public class CalculatorActivity extends Activity {
     }
 
     private static String on(boolean b) {
-        return b ? "  ◀︎" : "";
+        return b ? "  ◄" : "";
     }
 
     private void clrMenu() {
@@ -1329,7 +1329,7 @@ public class CalculatorActivity extends Activity {
     }
 
     private void drgMenu() {
-        menu("DRG▶︎", new String[]{"1: °", "2: ʳ", "3: ᵍ"}, (d, w) -> insertAndRender(String.valueOf(w == 0 ? DEG_U : w == 1 ? RAD_U : GRA_U)));
+        menu("DRG►", new String[]{"1: °", "2: ʳ", "3: ᵍ"}, (d, w) -> insertAndRender(String.valueOf(w == 0 ? DEG_U : w == 1 ? RAD_U : GRA_U)));
     }
 
     private void constMenu() {
@@ -1352,7 +1352,7 @@ public class CalculatorActivity extends Activity {
     // ---------- CMPLX and BASE-N ----------
 
     private void cmplxMenu() {
-        menu("CMPLX", numbered("arg", "Conjg", "▶︎r∠θ", "▶︎a+bi"), (d, w) -> insertAndRender(String.valueOf(
+        menu("CMPLX", numbered("arg", "Conjg", "►r∠θ", "►a+bi"), (d, w) -> insertAndRender(String.valueOf(
                 w == 0 ? ARG : w == 1 ? CONJ : w == 2 ? TO_POLAR : TO_RECT)));
     }
 
@@ -1409,7 +1409,7 @@ public class CalculatorActivity extends Activity {
                     break;
                 case 4:
                     if (paired) regMenu();
-                    else menu("Distr", numbered("P(", "Q(", "R(", "▶︎t"), (d2, n) ->
+                    else menu("Distr", numbered("P(", "Q(", "R(", "►t"), (d2, n) ->
                             insertAndRender(String.valueOf(n == 0 ? DIST_P : n == 1 ? DIST_Q : n == 2 ? DIST_R : TO_T)));
                     break;
                 default:

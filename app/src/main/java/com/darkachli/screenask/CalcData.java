@@ -91,29 +91,29 @@ final class CalcData {
 
     static {
         Conv[] p = pairs(
-                "in▶︎cm", "cm▶︎in", 2.54,
-                "ft▶︎m", "m▶︎ft", 0.3048,
-                "yd▶︎m", "m▶︎yd", 0.9144,
-                "mile▶︎km", "km▶︎mile", 1.609344,
-                "n mile▶︎m", "m▶︎n mile", 1852.0,
-                "acre▶︎m²", "m²▶︎acre", 4046.856,
-                "gal(US)▶︎ℓ", "ℓ▶︎gal(US)", 3.785412,
-                "gal(UK)▶︎ℓ", "ℓ▶︎gal(UK)", 4.54609,
-                "pc▶︎km", "km▶︎pc", 3.085678e13,
-                "km/h▶︎m/s", "m/s▶︎km/h", 1 / 3.6,
-                "oz▶︎g", "g▶︎oz", 28.34952,
-                "lb▶︎kg", "kg▶︎lb", 0.4535924,
-                "atm▶︎Pa", "Pa▶︎atm", 101325.0,
-                "mmHg▶︎Pa", "Pa▶︎mmHg", 133.3224,
-                "hp▶︎kW", "kW▶︎hp", 0.7457,
-                "kgf/cm²▶︎Pa", "Pa▶︎kgf/cm²", 98066.5,
-                "kgf•m▶︎J", "J▶︎kgf•m", 9.80665,
-                "lbf/in²▶︎kPa", "kPa▶︎lbf/in²", 6.894757);
+                "in►cm", "cm►in", 2.54,
+                "ft►m", "m►ft", 0.3048,
+                "yd►m", "m►yd", 0.9144,
+                "mile►km", "km►mile", 1.609344,
+                "n mile►m", "m►n mile", 1852.0,
+                "acre►m²", "m²►acre", 4046.856,
+                "gal(US)►ℓ", "ℓ►gal(US)", 3.785412,
+                "gal(UK)►ℓ", "ℓ►gal(UK)", 4.54609,
+                "pc►km", "km►pc", 3.085678e13,
+                "km/h►m/s", "m/s►km/h", 1 / 3.6,
+                "oz►g", "g►oz", 28.34952,
+                "lb►kg", "kg►lb", 0.4535924,
+                "atm►Pa", "Pa►atm", 101325.0,
+                "mmHg►Pa", "Pa►mmHg", 133.3224,
+                "hp►kW", "kW►hp", 0.7457,
+                "kgf/cm²►Pa", "Pa►kgf/cm²", 98066.5,
+                "kgf•m►J", "J►kgf•m", 9.80665,
+                "lbf/in²►kPa", "kPa►lbf/in²", 6.894757);
         CONVS = new Conv[40];
         System.arraycopy(p, 0, CONVS, 0, 36);
-        CONVS[36] = new Conv("°F▶︎°C", 5.0 / 9, -32 * 5.0 / 9);
-        CONVS[37] = new Conv("°C▶︎°F", 9.0 / 5, 32);
-        CONVS[38] = new Conv("J▶︎cal", 1 / 4.1858, 0);
-        CONVS[39] = new Conv("cal▶︎J", 4.1858, 0);
+        CONVS[36] = new Conv("°F►°C", 5.0 / 9, -32 * 5.0 / 9);
+        CONVS[37] = new Conv("°C►°F", 9.0 / 5, 32);
+        CONVS[38] = new Conv("J►cal", 1 / 4.1858, 0);
+        CONVS[39] = new Conv("cal►J", 4.1858, 0);
     }
 }
