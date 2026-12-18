@@ -8,9 +8,6 @@
     <string name="btn_open_a11y">فتح إمكانية الوصول</string>
     <string name="btn_app_info">معلومات التطبيق</string>
 
-    <string name="step_assistant">الضغط المطوّل على زر الرئيسية (اختياري)</string>
-    <string name="step_assistant_desc">الإعدادات ‹ التطبيقات ‹ اختيار التطبيقات الافتراضية ‹ تطبيق المساعد الرقمي ‹ اسأل الشاشة، ثم فعّل «استخدام لقطة الشاشة». في بعض أجهزة سامسونج يفتح الضغط المطوّل ميزة Circle to Search فقط مهما اخترت هنا، وفي هذه الحالة استخدم الزر العائم.</string>
-    <string name="btn_open_assistant">فتح التطبيقات الافتراضية</string>
 
 
     <string name="chats_title">المحادثات اليومية</string>
@@ -32,7 +29,7 @@
     <string name="s_clear">الشاشة كاملة</string>
     <string name="s_settings">الإعدادات</string>
     <string name="s_cancel">إلغاء</string>
-    <string name="s_no_shot">لم تصل لقطة الشاشة. استخدم الزر العائم، أو فعّل خيار «استخدام لقطة الشاشة» في إعدادات المساعد الرقمي.</string>
+    <string name="s_no_shot">لم تصل لقطة الشاشة. حاول مرة أخرى.</string>
     <string name="s_no_apps">لا يوجد تطبيق Claude ولا Gemini ولا ChatGPT على الجهاز.</string>
 
     <string name="t_new_chat">بدأت محادثة جديدة، وسيُرسَل إليها ما بعدها مدة ٢٤ ساعة.</string>
@@ -176,8 +173,6 @@
     <string name="setup_how_tr_d_calc">اسحب من اللسان إلى Translate، فيُترجَم النص في مكانه. واسحب إلى Calc للآلة الحاسبة.</string>
     <string name="setup_how_tap_t">إرسال جزء من الشاشة</string>
     <string name="setup_how_tap_d">اضغط على اللسان، وارسم مربعًا حول ما يهمّك، وأضف رسالة.</string>
-    <string name="assist_on">ScreenAsk هو المساعد الرقمي</string>
-    <string name="assist_off">لم يُعيَّن مساعدًا رقميًا</string>
     <string name="other_ways_title">طرق أخرى للفتح</string>
     <string name="about_title">حول التطبيق</string>
     <string name="ai_apps_title">تطبيقات الذكاء الاصطناعي</string>

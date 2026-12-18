@@ -8,9 +8,6 @@
     <string name="btn_open_a11y">Open accessibility</string>
     <string name="btn_app_info">App info</string>
 
-    <string name="step_assistant">Home-button long-press (optional)</string>
-    <string name="step_assistant_desc">Settings › Apps › Choose default apps › Digital assistant app › ScreenAsk, and turn on “Use screenshot”. On some Samsung models the long-press only opens Circle to Search, whatever you choose here. If so, use the floating button.</string>
-    <string name="btn_open_assistant">Open default apps</string>
 
 
     <string name="chats_title">Daily chats</string>
@@ -32,7 +29,7 @@
     <string name="s_clear">Full screen</string>
     <string name="s_settings">Settings</string>
     <string name="s_cancel">Cancel</string>
-    <string name="s_no_shot">No screenshot was received. Use the floating button, or turn on “Use screenshot” in the digital assistant settings.</string>
+    <string name="s_no_shot">No screenshot was received. Try again.</string>
     <string name="s_no_apps">Claude, Gemini and ChatGPT are not installed.</string>
 
     <string name="t_new_chat">New chat started. Your next sends go here for 24 hours.</string>
@@ -177,8 +174,6 @@
     <string name="setup_how_tr_d_calc">Drag from the tab to Translate. The text is translated in place. Drag to Calc for the calculator.</string>
     <string name="setup_how_tap_t">Send part of the screen</string>
     <string name="setup_how_tap_d">Tap the tab, draw a box around what matters, and add a message.</string>
-    <string name="assist_on">ScreenAsk is the digital assistant</string>
-    <string name="assist_off">Not set as the digital assistant</string>
     <string name="other_ways_title">Other ways to open</string>
     <string name="about_title">About</string>
     <string name="ai_apps_title">AI apps</string>

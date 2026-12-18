@@ -2,7 +2,6 @@ package com.darkachli.screenask;
 
 import android.app.Activity;
 import android.app.LocaleManager;
-import android.app.role.RoleManager;
 import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Intent;
@@ -38,7 +37,7 @@ public class MainActivity extends Activity {
 
     private static final int MAX_WIDTH_DP = 720;
 
-    private Ui.Status a11yStatus, assistStatus;
+    private Ui.Status a11yStatus;
     private MaterialSwitch handleSwitch, autoSwitch, keepSwitch, calcSwitch;
     private Ui.Options handleList, modeList, trModeList, trAiList, claudeList, aiList;
     private LinearLayout claudeBox, trAiHolder, diagBox;
@@ -230,13 +229,6 @@ public class MainActivity extends Activity {
         c.addView(Ui.section(this, getString(R.string.other_ways_title)));
         c.addView(Ui.note(this, getString(R.string.step_shortcut)));
         c.addView(Ui.button(this, Ui.OUTLINED, getString(R.string.btn_open_shortcut), v -> openShortcutSettings()));
-        c.addView(Ui.text(this, com.google.android.material.R.style.TextAppearance_Material3_TitleMedium,
-                getString(R.string.step_assistant), Ui.onSurface(this)), topGap(20));
-        c.addView(Ui.note(this, getString(R.string.step_assistant_desc)));
-        assistStatus = new Ui.Status(this);
-        c.addView(assistStatus, fullWidth(8));
-        c.addView(Ui.button(this, Ui.OUTLINED, getString(R.string.btn_open_assistant), v -> openDefaultApps()));
-
 
         // The app's language
         if (Build.VERSION.SDK_INT >= 33) {
@@ -311,8 +303,6 @@ public class MainActivity extends Activity {
         refreshing = true;
         boolean on = SetupActivity.isAccessibilityOn(this);
         a11yStatus.set(on, getString(on ? R.string.setup_a11y_on : R.string.setup_a11y_off));
-        boolean assist = isAssistant();
-        assistStatus.set(assist, getString(assist ? R.string.assist_on : R.string.assist_off));
         handleSwitch.setChecked(Store.handleEnabled(this));
         handleList.value(Store.handlePos(this));
         autoSwitch.setChecked(Store.autoSend(this));
@@ -415,11 +405,6 @@ public class MainActivity extends Activity {
         }
     }
 
-    private boolean isAssistant() {
-        RoleManager rm = getSystemService(RoleManager.class);
-        return rm != null && rm.isRoleAvailable(RoleManager.ROLE_ASSISTANT) && rm.isRoleHeld(RoleManager.ROLE_ASSISTANT);
-    }
-
     /** The system page for ScreenAsk's shortcut (gesture, floating button or volume keys). */
     private void openShortcutSettings() {
         // The page for one service needs a system permission, so open Accessibility settings,
@@ -431,13 +416,6 @@ public class MainActivity extends Activity {
                 .putExtra(":settings:fragment_args_key", key)
                 .putExtra(":settings:show_fragment_args", args);
         open(i);
-    }
-
-    private void openDefaultApps() {
-        if (!open(new Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
-                && !open(new Intent(Settings.ACTION_VOICE_INPUT_SETTINGS))) {
-            open(new Intent(Settings.ACTION_SETTINGS));
-        }
     }
 
     private boolean open(Intent i) {
