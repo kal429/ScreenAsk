@@ -84,10 +84,7 @@ public class CalculatorActivity extends Activity {
         int top = (dm.heightPixels - h) / 2;
         android.app.ActivityOptions o = android.app.ActivityOptions.makeBasic();
         o.setLaunchBounds(new android.graphics.Rect(left, top, left + w, top + h));
-        try {
-            android.app.ActivityOptions.class.getMethod("setLaunchWindowingMode", int.class).invoke(o, 5);
-        } catch (Throwable ignored) {
-        }
+        Dispatcher.setWindowingMode(o, Dispatcher.floatingMode());
         c.startActivity(i, o.toBundle());
     }
 

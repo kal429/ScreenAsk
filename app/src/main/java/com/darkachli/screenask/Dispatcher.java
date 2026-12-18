@@ -64,6 +64,28 @@ final class Dispatcher {
      * In pop-up mode, opens the AI app as a floating window on the right side of the screen.
      * Uses freeform windowing (Samsung pop-up view); devices without it just open full screen.
      */
+    /**
+     * Honor and Huawei (MagicOS / EMUI) ignore Android's own window modes 5 (floating) and 6 (split)
+     * and use their own numbers instead: 102 for a floating window, 100 / 101 for the top / bottom
+     * (or left / right) half of split screen.
+     */
+    static boolean honorStyle() {
+        String m = android.os.Build.MANUFACTURER;
+        return m != null && (m.equalsIgnoreCase("HONOR") || m.equalsIgnoreCase("HUAWEI"));
+    }
+
+    static int floatingMode() {
+        return honorStyle() ? 102 : 5;
+    }
+
+    /** Asks for a window mode. Not public API, so some devices may refuse it and open full screen. */
+    static void setWindowingMode(android.app.ActivityOptions o, int mode) {
+        try {
+            android.app.ActivityOptions.class.getMethod("setLaunchWindowingMode", int.class).invoke(o, mode);
+        } catch (Throwable ignored) {
+        }
+    }
+
     static android.os.Bundle launchOptions(Context c) {
         if (Store.split(c)) return splitOptions(c);
         if (!Store.popup(c)) return null;
@@ -77,11 +99,7 @@ final class Dispatcher {
         int top = landscape ? (h - ph) / 2 : h - ph - margin * 4;
         android.app.ActivityOptions o = android.app.ActivityOptions.makeBasic();
         o.setLaunchBounds(new android.graphics.Rect(left, top, left + pw, top + ph));
-        try {
-            // WINDOWING_MODE_FREEFORM = 5. Not public, so it may be refused on some devices.
-            android.app.ActivityOptions.class.getMethod("setLaunchWindowingMode", int.class).invoke(o, 5);
-        } catch (Throwable ignored) {
-        }
+        setWindowingMode(o, floatingMode());
         return o.toBundle();
     }
 
@@ -96,10 +114,8 @@ final class Dispatcher {
                 : new android.graphics.Rect(0, h / 2, w, h);
         android.app.ActivityOptions o = android.app.ActivityOptions.makeBasic();
         o.setLaunchBounds(half);
-        try {
-            android.app.ActivityOptions.class.getMethod("setLaunchWindowingMode", int.class).invoke(o, 6);
-        } catch (Throwable ignored) {
-        }
+        // Honor: 101 puts the AI app in the second half and moves the current app to the first.
+        setWindowingMode(o, honorStyle() ? 101 : 6);
         return o.toBundle();
     }
 

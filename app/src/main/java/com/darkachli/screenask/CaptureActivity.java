@@ -27,10 +27,7 @@ public class CaptureActivity extends Activity {
         android.util.DisplayMetrics dm = c.getResources().getDisplayMetrics();
         android.app.ActivityOptions o = android.app.ActivityOptions.makeBasic();
         o.setLaunchBounds(new android.graphics.Rect(0, 0, dm.widthPixels, dm.heightPixels));
-        try {
-            android.app.ActivityOptions.class.getMethod("setLaunchWindowingMode", int.class).invoke(o, 5);
-        } catch (Throwable ignored) {
-        }
+        Dispatcher.setWindowingMode(o, Dispatcher.floatingMode());
         return o.toBundle();
     }
 
