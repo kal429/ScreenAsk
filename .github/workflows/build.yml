@@ -40,6 +40,9 @@ jobs:
         run: |
           cp app/build/outputs/apk/tablet/release/app-tablet-release.apk ScreenAsk-tablet-${{ github.run_number }}.apk
           cp app/build/outputs/apk/phone/release/app-phone-release.apk ScreenAsk-phone-${{ github.run_number }}.apk
+          # The same app under a name that never changes, for the website's download button
+          # (https://github.com/kal429/ScreenAsk/releases/latest/download/ScreenAsk.apk).
+          cp app/build/outputs/apk/tablet/release/app-tablet-release.apk ScreenAsk.apk
 
       - uses: actions/upload-artifact@v4
         with:
@@ -51,4 +54,7 @@ jobs:
         with:
           tag_name: build-${{ github.run_number }}
           name: ScreenAsk build ${{ github.run_number }}
-          files: ScreenAsk-*-${{ github.run_number }}.apk
+          make_latest: true
+          files: |
+            ScreenAsk-*-${{ github.run_number }}.apk
+            ScreenAsk.apk
