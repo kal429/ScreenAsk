@@ -154,14 +154,21 @@ final class QuickHandle {
         handleAdded = true;
     }
 
-    /** The whole screen, system bars included (the handle is laid out in screen coordinates). */
+    /**
+     * The whole screen, system bars included (the handle is laid out in screen coordinates). Read from the
+     * display itself: a service's own window metrics can keep the old size after the screen turns.
+     */
+    @SuppressWarnings("deprecation")
     private int[] screen() {
-        if (android.os.Build.VERSION.SDK_INT >= 30) {
-            Rect b = wm.getMaximumWindowMetrics().getBounds();
-            return new int[]{b.width(), b.height()};
+        android.hardware.display.DisplayManager dm = ctx.getSystemService(android.hardware.display.DisplayManager.class);
+        android.view.Display d = dm == null ? null : dm.getDisplay(android.view.Display.DEFAULT_DISPLAY);
+        if (d != null) {
+            android.graphics.Point p = new android.graphics.Point();
+            d.getRealSize(p);
+            return new int[]{p.x, p.y};
         }
-        android.util.DisplayMetrics dm = ctx.getResources().getDisplayMetrics();
-        return new int[]{dm.widthPixels, dm.heightPixels};
+        android.util.DisplayMetrics m = ctx.getResources().getDisplayMetrics();
+        return new int[]{m.widthPixels, m.heightPixels};
     }
 
     /** Size and place the handle: on its edge, at the saved spot along it; a thin line when tucked away. */
