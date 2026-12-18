@@ -1,0 +1,547 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ScreenAsk</title>
+<meta name="description" content="Drag from the edge of your Android screen and let go on Claude, Gemini or ChatGPT. Translate the screen in place, or open a scientific calculator. Free, in English and Arabic.">
+<meta property="og:title" content="ScreenAsk">
+<meta property="og:description" content="Send your Android screen to Claude, Gemini or ChatGPT in one move. Free, in English and Arabic.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="ScreenAsk: drag from the tab and let go on Claude, Gemini or ChatGPT">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: one narrow column; a hero with the download button beside a live drawing of the tab, then a tour of the app, install steps, features and support. */
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --ink: #14171c;
+  --muted: #5b6370;
+  --line: #dde1e7;
+  --accent: #2456c9;
+  --accent-ink: #ffffff;
+  --warm: #b8562f;
+  --warm-soft: #f8e9e1;
+  --code-bg: #12151a;
+  --code-fg: #e8ecf2;
+  --claude: #d97757;
+  --gemini: #4285f4;
+  --chatgpt: #10a37f;
+  --display: "IBM Plex Sans Arabic", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --body: "IBM Plex Sans Arabic", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1014; --surface: #161a20; --ink: #e9ecf1; --muted: #a0a8b4; --line: #272d36;
+    --accent: #5b8cf0; --accent-ink: #0b0d10; --warm: #e8936e; --warm-soft: #2c1f19;
+    --code-bg: #0a0c0f; --code-fg: #dfe4ec; color-scheme: dark;
+  }
+}
+html[lang="ar"] { --display: Arial, "Helvetica Neue", Helvetica, sans-serif; --body: Arial, "Helvetica Neue", Helvetica, sans-serif; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 16px/1.65 var(--body);
+}
+.wrap {
+  max-width: 1040px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+a { color: var(--accent); }
+:focus-visible { outline: 3px solid var(--warm); outline-offset: 2px; border-radius: 6px; }
+img { max-width: 100%; }
+
+/* header */
+header .wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 18px; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; text-decoration: none; color: var(--ink); }
+.brand img { width: 36px; height: 36px; }
+.lang {
+  font: 500 14px var(--body); color: var(--ink); background: transparent;
+  border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; cursor: pointer;
+}
+.lang:hover { border-color: var(--accent); }
+
+/* hero */
+.hero { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 48px; align-items: center; padding-block: 40px 56px; }
+.hero > * { min-width: 0; }
+.eyebrow { color: var(--warm); font-weight: 600; font-size: 14px; letter-spacing: .02em; margin: 0 0 10px; }
+h1 {
+  font-family: var(--display); font-weight: 700; font-size: clamp(34px, 5.4vw, 54px);
+  line-height: 1.2; margin: 0 0 16px; text-wrap: balance;
+}
+html[lang="en"] h1 { font-family: var(--body); letter-spacing: -0.015em; line-height: 1.12; }
+.lead { color: var(--muted); font-size: 18px; margin: 0 0 28px; max-width: 34em; }
+.dl {
+  display: inline-flex; align-items: center; gap: 12px; text-decoration: none;
+  background: var(--accent); color: var(--accent-ink); border-radius: 14px;
+  padding: 16px 26px; font-size: 19px; font-weight: 600;
+  box-shadow: 0 6px 18px -8px rgba(36, 86, 201, .6);
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+.dl:hover { transform: translateY(-1px); box-shadow: 0 10px 24px -10px rgba(36, 86, 201, .7); }
+.dl svg { width: 22px; height: 22px; flex: none; }
+.dl-meta { margin: 12px 0 0; color: var(--muted); font-size: 14px; }
+.dl-meta code { font-family: var(--mono); font-size: 13px; }
+.reqs { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 0; padding: 0; list-style: none; }
+.reqs li { font-size: 14px; border: 1px solid var(--line); background: var(--surface); padding: 6px 14px; border-radius: 999px; }
+.other-note {
+  background: var(--warm-soft); border-radius: 12px; padding: 14px 16px; margin: 0 0 18px; font-size: 15px;
+}
+
+/* the live drawing: a tablet, the "Ask AI" tab, and the apps fanning out as a finger drags */
+.device {
+  position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 22px;
+  box-shadow: 0 20px 40px -28px rgba(20, 23, 28, .45); overflow: hidden; direction: ltr;
+}
+.device svg { display: block; width: 100%; height: auto; }
+.device .t-page { fill: var(--line); }
+.device .t-card { fill: var(--bg); stroke: var(--line); }
+.device .t-label { font: 600 11px var(--body); fill: var(--ink); }
+.device .t-chip { fill: var(--surface); stroke: var(--line); }
+.fan, .finger, .ring, .sent { transform-box: fill-box; transform-origin: center; }
+@media (prefers-reduced-motion: no-preference) {
+  .fan { animation: fan 6s ease-in-out infinite; transform-origin: 0 50%; transform-box: view-box; }
+  .finger { animation: finger 6s ease-in-out infinite; }
+  .ring { animation: ring 6s ease-in-out infinite; }
+  .sent { animation: sent 6s ease-in-out infinite; }
+  @keyframes fan { 0%, 12% { opacity: 0; } 22%, 62% { opacity: 1; } 72%, 100% { opacity: 0; } }
+  @keyframes finger {
+    0%, 10% { opacity: 0; transform: translate(0, 0); }
+    16% { opacity: 1; transform: translate(0, 0); }
+    44%, 60% { opacity: 1; transform: translate(98px, -34px); }
+    68%, 100% { opacity: 0; transform: translate(98px, -34px); }
+  }
+  @keyframes ring { 0%, 42% { opacity: 0; transform: scale(.85); } 48%, 62% { opacity: 1; transform: scale(1); } 70%, 100% { opacity: 0; } }
+  @keyframes sent { 0%, 68% { opacity: 0; transform: translateY(6px); } 74%, 94% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+}
+@media (prefers-reduced-motion: reduce) { .finger, .sent { display: none; } }
+
+/* the app screenshots */
+.gtabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+.gtab {
+  font: inherit; font-size: 14px; color: var(--ink); border: 1px solid var(--line); cursor: pointer;
+  background: var(--surface); padding: 7px 14px; border-radius: 999px;
+}
+.gtab:hover { border-color: var(--accent); }
+.gtab[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.shot { margin: 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--surface);
+  box-shadow: 0 24px 48px -30px rgba(20, 23, 28, .45); }
+.shot a { display: block; aspect-ratio: 5 / 3; background: #1b1d21; cursor: zoom-in; }
+.shot img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.shot figcaption { padding: 12px 16px; color: var(--muted); font-size: 15px; border-top: 1px solid var(--line); min-height: 3.2em; }
+.shot figcaption b { color: var(--ink); font-weight: 600; }
+.shot-nav { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 10px; color: var(--muted); font-size: 14px; }
+.shot-nav button {
+  font: inherit; font-size: 14px; color: var(--ink); border: 1px solid var(--line); cursor: pointer;
+  background: var(--surface); padding: 6px 14px; border-radius: 999px;
+}
+.shot-nav button:hover { border-color: var(--accent); }
+[dir="rtl"] .shot-nav .arrow { display: inline-block; transform: scaleX(-1); }
+
+/* sections */
+section { padding-block: 44px; border-top: 1px solid var(--line); }
+h2 { font-family: var(--display); font-size: clamp(24px, 3.4vw, 30px); margin: 0 0 8px; text-wrap: balance; }
+html[lang="en"] h2 { font-family: var(--body); letter-spacing: -0.01em; }
+.sub { color: var(--muted); margin: 0 0 24px; max-width: 40em; }
+
+.gestures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0 0 28px; padding: 0; list-style: none; }
+.gestures li { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+.gestures .g { font: 600 13px var(--mono); color: var(--warm); display: block; margin-bottom: 4px; }
+.gestures b { display: block; font-weight: 600; margin-bottom: 2px; }
+html[lang="ar"] .gestures .g { font-family: var(--body); font-size: 14px; }
+.gestures span.d { color: var(--muted); font-size: 14.5px; }
+
+.steps { margin: 0; padding: 0; list-style: none; counter-reset: s; display: grid; gap: 14px; max-width: 46em; }
+.steps > li { counter-increment: s; display: grid; grid-template-columns: 34px 1fr; gap: 14px; align-items: start; }
+.steps > li > div { min-width: 0; }
+.steps > li::before {
+  content: counter(s); width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--warm-soft); color: var(--warm); font-weight: 700; font-family: var(--mono);
+}
+.steps b { font-weight: 600; }
+.note { color: var(--muted); font-size: 14.5px; margin: 6px 0 0; }
+
+.features { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 40px; margin: 0; padding: 0; list-style: none; }
+.features h3 { margin: 0 0 4px; font-size: 17px; }
+.features p { margin: 0; color: var(--muted); font-size: 15px; }
+
+.copy {
+  flex: none; font: 600 13px var(--body); cursor: pointer; border: 0; border-radius: 8px;
+  background: var(--warm); color: #fff; padding: 8px 14px;
+}
+.copy.done { background: var(--accent); color: var(--accent-ink); }
+.support { display: grid; grid-template-columns: 1fr auto; gap: 32px; align-items: center;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 28px; }
+.support > div { min-width: 0; }
+.support img { width: 150px; height: 150px; border-radius: 10px; background: #fff; padding: 6px; border: 1px solid var(--line); }
+.number { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 14px; }
+.number span { font: 600 22px var(--mono); direction: ltr; user-select: all; letter-spacing: .03em; }
+.copy.alt { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+
+footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 13.5px; }
+footer .wrap { padding-block: 28px 40px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+
+@media (max-width: 820px) {
+  .hero { grid-template-columns: 1fr; gap: 32px; padding-block: 20px 40px; }
+  .features { grid-template-columns: 1fr; }
+  .gestures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 520px) {
+  .dl { width: 100%; justify-content: center; padding: 15px 18px; font-size: 17px; }
+  .support { grid-template-columns: 1fr; padding: 20px; }
+  .gestures { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <a class="brand" href="#"><img src="icon.png" alt="" width="36" height="36"><span>ScreenAsk</span></a>
+    <button class="lang" id="lang" type="button">English</button>
+  </div>
+</header>
+
+<main>
+  <div class="wrap hero">
+    <div>
+      <p class="eyebrow" data-i18n="eyebrow">مجاني · لأجهزة Android اللوحية والهواتف · بالعربية والإنجليزية</p>
+      <h1 data-i18n="h1">اسحب من طرف الشاشة، وأفلِت على Claude أو Gemini أو ChatGPT.</h1>
+      <p class="lead" data-i18n="lead">يرسل ScreenAsk ما على شاشتك إلى تطبيق الذكاء الاصطناعي الذي تختاره بحركة واحدة، من دون حفظ لقطات شاشة أو التنقل بين التطبيقات. ويترجم الشاشة في مكانها، ويفتح آلة حاسبة علمية فوق ما تقرؤه.</p>
+
+      <p class="other-note" id="otherNote" hidden data-i18n="other">ScreenAsk تطبيق لنظام Android. افتح هذه الصفحة من جهازك اللوحي أو هاتفك لتنزيله.</p>
+
+      <a class="dl" id="dl" href="https://github.com/kal429/ScreenAsk/releases/latest/download/ScreenAsk.apk">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 21h16"/></svg>
+        <span data-i18n="dlLabel">تنزيل لـ Android</span>
+      </a>
+      <p class="dl-meta"><span id="dlVersion"></span><code>ScreenAsk.apk</code></p>
+
+      <ul class="reqs">
+        <li data-i18n="req1">Android 10 أو أحدث</li>
+        <li data-i18n="req2">تطبيق Claude أو Gemini أو ChatGPT</li>
+      </ul>
+    </div>
+
+    <div class="device" aria-label="Drawing: dragging from the Ask AI tab and letting go on Claude">
+      <svg viewBox="0 0 480 324" role="img" aria-hidden="true">
+        <defs>
+          <linearGradient id="stripe" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#d97757"/><stop offset=".5" stop-color="#4285f4"/><stop offset="1" stop-color="#10a37f"/>
+          </linearGradient>
+        </defs>
+        <!-- the page being read -->
+        <rect class="t-page" x="150" y="34" width="150" height="14" rx="4"/>
+        <rect class="t-page" x="150" y="62" width="270" height="7" rx="3.5" opacity=".7"/>
+        <rect class="t-page" x="150" y="78" width="250" height="7" rx="3.5" opacity=".7"/>
+        <rect class="t-page" x="150" y="94" width="262" height="7" rx="3.5" opacity=".7"/>
+        <rect class="t-card" x="150" y="120" width="284" height="74" rx="10"/>
+        <rect x="150" y="120" width="5" height="74" rx="2.5" fill="var(--accent)"/>
+        <rect class="t-page" x="168" y="136" width="90" height="8" rx="4"/>
+        <rect class="t-page" x="168" y="154" width="240" height="7" rx="3.5" opacity=".7"/>
+        <rect class="t-page" x="168" y="170" width="200" height="7" rx="3.5" opacity=".7"/>
+        <rect class="t-page" x="150" y="216" width="276" height="7" rx="3.5" opacity=".7"/>
+        <rect class="t-page" x="150" y="232" width="230" height="7" rx="3.5" opacity=".7"/>
+
+        <!-- the apps that fan out from the tab -->
+        <g class="fan">
+          <rect x="0" y="0" width="480" height="324" fill="#000" opacity=".28"/>
+          <circle cx="60" cy="50" r="21" fill="#4f74c9"/>
+          <text x="60" y="55" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">文A</text>
+          <rect class="t-chip" x="26" y="76" width="68" height="18" rx="9"/><text class="t-label" x="60" y="89" text-anchor="middle" data-svg="pTr">Translate</text>
+
+          <circle cx="116" cy="122" r="23" fill="var(--claude)"/>
+          <g stroke="#fff" stroke-width="2.6" stroke-linecap="round">
+            <path d="M116 110v24M104 122h24M107.5 113.5l17 17M124.5 113.5l-17 17"/>
+          </g>
+          <circle class="ring" cx="116" cy="122" r="28" fill="none" stroke="#fff" stroke-width="3"/>
+          <rect class="t-chip" x="86" y="150" width="60" height="18" rx="9"/><text class="t-label" x="116" y="163" text-anchor="middle">Claude</text>
+
+          <circle cx="116" cy="208" r="21" fill="var(--gemini)"/>
+          <path d="M116 194c1.6 7.2 6.8 12.4 14 14-7.2 1.6-12.4 6.8-14 14-1.6-7.2-6.8-12.4-14-14 7.2-1.6 12.4-6.8 14-14z" fill="#fff"/>
+          <rect class="t-chip" x="86" y="233" width="60" height="18" rx="9"/><text class="t-label" x="116" y="246" text-anchor="middle">Gemini</text>
+
+          <circle cx="60" cy="276" r="21" fill="var(--chatgpt)"/>
+          <circle cx="60" cy="276" r="9" fill="none" stroke="#fff" stroke-width="2.6"/>
+          <rect class="t-chip" x="26" y="301" width="68" height="18" rx="9"/><text class="t-label" x="60" y="314" text-anchor="middle">ChatGPT</text>
+        </g>
+
+        <!-- the "Ask AI" tab on the left edge -->
+        <rect x="-8" y="133" width="26" height="64" rx="7" fill="#1b1d21"/>
+        <rect x="14" y="137" width="3" height="56" rx="1.5" fill="url(#stripe)"/>
+        <text x="9" y="165" font-size="8.5" font-weight="700" fill="#fff" text-anchor="middle" transform="rotate(-90 9 165)">Ask AI</text>
+
+        <!-- the finger -->
+        <circle class="finger" cx="8" cy="165" r="10" fill="#fff" fill-opacity=".55" stroke="#fff" stroke-width="2"/>
+
+        <!-- sent -->
+        <g class="sent">
+          <rect x="290" y="276" width="174" height="32" rx="16" fill="#1b1d21"/>
+          <text x="377" y="297" text-anchor="middle" font-size="13" font-weight="600" fill="#fff" data-svg="sent">Sent to Claude</text>
+        </g>
+      </svg>
+    </div>
+  </div>
+
+  <section id="how">
+    <div class="wrap">
+      <h2 data-i18n="howH">طريقة الاستخدام</h2>
+      <p class="sub" data-i18n="howSub">يبقى لسان «Ask AI» على طرف الشاشة فوق أي تطبيق. أربع حركات تكفي:</p>
+      <ul class="gestures">
+        <li><span class="g" data-i18n="g1g">اسحب</span><b data-i18n="g1t">أرسل الشاشة كاملة</b><span class="d" data-i18n="g1d">اسحب من اللسان وأفلِت على Claude أو Gemini أو ChatGPT.</span></li>
+        <li><span class="g" data-i18n="g2g">اضغط</span><b data-i18n="g2t">أرسل جزءًا منها</b><span class="d" data-i18n="g2d">ارسم مربعًا حول ما يهمك، وأضف رسالة إن شئت.</span></li>
+        <li><span class="g" data-i18n="g3g">اضغط مطولًا</span><b data-i18n="g3t">حرّك اللسان</b><span class="d" data-i18n="g3d">مرّره على طول الحافة، أو أفلِته على «إخفاء».</span></li>
+        <li><span class="g" data-i18n="g4g">اضغط مرتين</span><b data-i18n="g4t">أخفِه مؤقتًا</b><span class="d" data-i18n="g4d">يبقى خط رفيع، اضغط عليه ليعود اللسان. ويختفي وحده أثناء الفيديو بملء الشاشة.</span></li>
+      </ul>
+
+      <div class="gtabs" role="tablist" aria-label="App screens">
+        <button class="gtab" role="tab" type="button" data-shot="tab" data-i18n="sTab">اللسان</button>
+        <button class="gtab" role="tab" type="button" data-shot="drag" data-i18n="sDrag">اختر التطبيق</button>
+        <button class="gtab" role="tab" type="button" data-shot="select" data-i18n="sSelect">جزء من الشاشة</button>
+        <button class="gtab" role="tab" type="button" data-shot="translate" data-i18n="sTranslate">الترجمة</button>
+        <button class="gtab" role="tab" type="button" data-shot="calc" data-i18n="sCalc">الآلة الحاسبة</button>
+        <button class="gtab" role="tab" type="button" data-shot="move" data-i18n="sMove">تحريك اللسان</button>
+        <button class="gtab" role="tab" type="button" data-shot="settings" data-i18n="sSettings">الإعدادات</button>
+      </div>
+      <figure class="shot">
+        <a id="shotLink" href="shots/en-tab.webp" target="_blank" rel="noopener">
+          <img id="shotImg" src="shots/en-tab.webp" width="1600" height="960" decoding="async" alt="">
+        </a>
+        <figcaption id="shotCap"></figcaption>
+      </figure>
+      <div class="shot-nav">
+        <button type="button" id="shotPrev"><span class="arrow">←</span> <span data-i18n="gPrev">السابق</span></button>
+        <span id="shotCount" dir="ltr">1 / 7</span>
+        <button type="button" id="shotNext"><span data-i18n="gNext">التالي</span> <span class="arrow">→</span></button>
+      </div>
+    </div>
+  </section>
+
+  <section id="install">
+    <div class="wrap">
+      <h2 data-i18n="installH">التثبيت</h2>
+      <p class="sub" data-i18n="installSub">يُثبَّت التطبيق من ملف APK لأنه ليس على Google Play بعد. يستغرق ذلك دقيقتين.</p>
+      <ol class="steps">
+        <li><div data-i18n="i1">على جهازك، اضغط <b>تنزيل لـ Android</b> أعلاه. إذا نبّهك المتصفح بأن الملف قد يكون ضارًا فاختر <b>التنزيل على أي حال</b>.</div></li>
+        <li><div data-i18n="i2">افتح الملف <b>ScreenAsk.apk</b>. إذا طلب Android السماح للمتصفح بتثبيت التطبيقات فافتح الإعدادات وفعّل <b>السماح من هذا المصدر</b>، ثم عُد واضغط <b>تثبيت</b>. وإذا ظهر تنبيه Play Protect فاختر <b>مزيد من التفاصيل</b> ثم <b>التثبيت على أي حال</b>.</div></li>
+        <li><div data-i18n="i3">افتح ScreenAsk واتبع خطوات الإعداد: اختر تطبيقات الذكاء الاصطناعي، ومكان اللسان، ثم فعّل ScreenAsk في <b>إمكانية الوصول</b>.</div></li>
+        <li><div><span data-i18n="i4">إذا كان مفتاح إمكانية الوصول رماديًا لا يتفعّل: افتح <b>معلومات التطبيق</b>، واضغط القائمة أعلى الشاشة، واختر <b>السماح بالإعدادات المقيدة</b>، ثم فعّله مرة أخرى.</span>
+          <p class="note" data-i18n="i4note">يطلب Android هذه الخطوة من كل تطبيق مثبَّت من خارج Google Play ويستخدم إمكانية الوصول.</p></div></li>
+        <li><div data-i18n="i5">على أجهزة Samsung وغيرها: من <b>معلومات التطبيق</b> ← <b>البطارية</b> اختر <b>غير مقيد</b>، كي لا يوقف توفير البطارية اللسان.</div></li>
+      </ol>
+      <p class="note" style="margin-top:18px" data-i18n="update">للتحديث، نزّل الملف من جديد وثبّته فوق النسخة الحالية، وتبقى إعداداتك كما هي.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2 data-i18n="featH">ماذا يفعل التطبيق؟</h2>
+      <p class="sub" data-i18n="featSub">يعمل مع التطبيقات التي تستخدمها أصلًا وحساباتك فيها، من دون مفتاح API ومن دون حساب جديد.</p>
+      <ul class="features">
+        <li><h3 data-i18n="f1h">يرسل عنك</h3><p data-i18n="f1p">يلصق الصورة ويضغط «إرسال» في Claude أو Gemini أو ChatGPT. ويمكنه إبقاء ما ترسله طوال اليوم في محادثة واحدة، فيتذكّر الذكاء الاصطناعي ما سبق.</p></li>
+        <li><h3 data-i18n="f2h">يترجم الشاشة في مكانها</h3><p data-i18n="f2p">مثل Google Lens، على الجهاز نفسه وبلا إنترنت بعد تنزيل حزمة اللغة. وللعربية والكتابة اليدوية يرسل الشاشة إلى الذكاء الاصطناعي ليترجمها.</p></li>
+        <li><h3 data-i18n="f3h">آلة حاسبة علمية</h3><p data-i18n="f3p">بأزرار الآلة الحاسبة المعروفة fx-991ES PLUS وطريقة كتابتها: الكسور والجذور كما تُكتب على الورق، والمصفوفات والمعادلات والأعداد المركبة والثوابت. تفتح بجانب ما تقرؤه.</p></li>
+        <li><h3 data-i18n="f4h">لا يزعجك</h3><p data-i18n="f4p">يختفي اللسان أثناء الفيديو والألعاب بملء الشاشة ثم يعود، ويمكنك إخفاؤه بضغطتين أو نقله على طول الحافة. ولا يلتقط الشاشة إلا حين تستخدمه.</p></li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="support">
+    <div class="wrap">
+      <div class="support">
+        <div>
+          <h2 data-i18n="supH">ادعم المشروع</h2>
+          <p class="sub" style="margin:0" data-i18n="supP">التطبيق مجاني وسيبقى مجانيًا. إذا وفّر عليك وقتًا، يمكنك دعمه عبر <bdi dir="ltr">STC Bank (STC Pay)</bdi> على الرقم أدناه، أو بمسح الرمز من تطبيق STC Bank.</p>
+          <div class="number"><span id="payNum">0545769959</span><button class="copy alt" id="copyNum" type="button" data-i18n="copyNum">نسخ الرقم</button></div>
+        </div>
+        <img src="support-qr.png" alt="STC Bank QR code" width="150" height="150">
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span data-i18n="foot">مشروع مستقل، وغير تابع لـ Anthropic أو Google أو OpenAI. رخصة MIT.</span>
+    <a href="https://github.com/kal429/ScreenAsk" data-i18n="source">الكود المصدري على GitHub</a>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var T = {
+    ar: {
+      version: function (v) { return "الإصدار " + v + " · "; },
+      copied: "تم النسخ", copyNum: "نسخ الرقم", langBtn: "English",
+      svg: { pTr: "ترجمة", sent: "أُرسلت إلى Claude" }
+    },
+    en: {
+      version: function (v) { return "Version " + v + " · "; },
+      copied: "Copied", copyNum: "Copy number", langBtn: "العربية",
+      svg: { pTr: "Translate", sent: "Sent to Claude" },
+      eyebrow: "Free · Android tablets and phones · English and Arabic",
+      h1: "Drag from the edge of the screen. Let go on Claude, Gemini or ChatGPT.",
+      lead: "ScreenAsk sends what is on your screen to the AI app you choose in one move, with no screenshots to save and no apps to switch. It also translates the screen in place and opens a scientific calculator over what you are reading.",
+      other: "ScreenAsk is an Android app. Open this page on your Android tablet or phone to download it.",
+      dlLabel: "Download for Android",
+      req1: "Android 10 or newer", req2: "The Claude, Gemini or ChatGPT app",
+      howH: "How to use it",
+      howSub: "The “Ask AI” tab sits on the edge of the screen, over any app. Four moves are all there is:",
+      g1g: "Drag", g1t: "Send the whole screen", g1d: "Drag from the tab and let go on Claude, Gemini or ChatGPT.",
+      g2g: "Tap", g2t: "Send part of it", g2d: "Draw a box around what matters, and add a message if you like.",
+      g3g: "Long-press", g3t: "Move the tab", g3d: "Slide it along the edge, or drop it on Hide.",
+      g4g: "Double-tap", g4t: "Tuck it away", g4d: "A thin line stays; tap it to bring the tab back. It also hides by itself during full-screen video.",
+      sTab: "The tab", sDrag: "Pick an app", sSelect: "Part of the screen", sTranslate: "Translate",
+      sCalc: "Calculator", sMove: "Move the tab", sSettings: "Settings",
+      gPrev: "Previous", gNext: "Next",
+      installH: "Install",
+      installSub: "ScreenAsk installs from an APK file because it is not on Google Play yet. It takes two minutes.",
+      i1: "On your device, tap <b>Download for Android</b> above. If the browser warns that the file might be harmful, choose <b>Download anyway</b>.",
+      i2: "Open <b>ScreenAsk.apk</b>. If Android asks to let your browser install apps, open Settings, turn on <b>Allow from this source</b>, go back and tap <b>Install</b>. If Play Protect warns you, tap <b>More details</b>, then <b>Install anyway</b>.",
+      i3: "Open ScreenAsk and follow the setup: pick your AI apps and where the tab sits, then turn ScreenAsk on in <b>Accessibility</b>.",
+      i4: "If the Accessibility switch is greyed out: open <b>App info</b>, tap the menu at the top, choose <b>Allow restricted settings</b>, then turn it on again.",
+      i4note: "Android asks this of every app that is installed from outside Google Play and uses Accessibility.",
+      i5: "On Samsung and some other devices: <b>App info</b> → <b>Battery</b> → <b>Unrestricted</b>, so battery saving does not stop the tab.",
+      update: "To update, download the file again and install it over the current version. Your settings stay as they are.",
+      featH: "What it does",
+      featSub: "It works with the apps you already use and your own accounts in them. No API key and no new account.",
+      f1h: "Sends it for you", f1p: "It pastes the image and presses Send in Claude, Gemini or ChatGPT. It can keep everything you send in one chat all day, so the AI remembers what came before.",
+      f2h: "Translates the screen in place", f2p: "Like Google Lens, on the device, and offline once the language pack is downloaded. For Arabic and handwriting it sends the screen to the AI to translate.",
+      f3h: "A scientific calculator", f3p: "With the keys and the way of writing of the familiar fx-991ES PLUS: fractions and roots as you write them on paper, matrices, equations, complex numbers and constants. It opens beside what you are reading.",
+      f4h: "Stays out of the way", f4p: "The tab hides during full-screen video and games and comes back after. Double-tap to hide it, or slide it along the edge. It only captures the screen when you use it.",
+      supH: "Support the project",
+      supP: "ScreenAsk is free and always will be. If it saves you time, you can support it with STC Bank (STC Pay) on this number, or scan the code with the STC Bank app.",
+      foot: "An independent project, not affiliated with Anthropic, Google or OpenAI. MIT License.",
+      source: "Source code on GitHub"
+    }
+  };
+
+  var SHOTS = ["tab", "drag", "select", "translate", "calc", "move", "settings"];
+  var CAPS = {
+    ar: {
+      tab: "<b>اللسان.</b> يبقى على طرف الشاشة فوق أي تطبيق تقرؤه، مثل صفحة واجب أو مقال.",
+      drag: "<b>اسحب من اللسان.</b> تظهر تطبيقاتك حول إصبعك؛ أفلِت على أحدها فتُرسَل الشاشة كاملة إليه.",
+      select: "<b>اضغط على اللسان.</b> ارسم مربعًا حول السؤال، واكتب رسالة إن شئت، ثم اختر التطبيق.",
+      translate: "<b>اسحب إلى «ترجمة».</b> يُترجَم النص في مكانه على الشاشة، ويُكتشف لغته وحده. اضغط فقرة لنسخها.",
+      calc: "<b>اسحب إلى «حاسبة».</b> آلة حاسبة علمية تفتح بجانب المسألة، وتكتب الكسور والجذور كما على الورق.",
+      move: "<b>اضغط مطولًا على اللسان.</b> مرّره إلى أعلى أو أسفل على الحافة، أو أفلِته على «إخفاء».",
+      settings: "<b>الإعدادات.</b> مكان اللسان، والتطبيقات التي تظهر، وطريقة الإرسال والترجمة، ولغة التطبيق."
+    },
+    en: {
+      tab: "<b>The tab.</b> It stays on the edge of the screen, over whatever you are reading, like a homework page or an article.",
+      drag: "<b>Drag from the tab.</b> Your apps fan out around your finger; let go on one and the whole screen goes to it.",
+      select: "<b>Tap the tab.</b> Draw a box around the question, add a message if you like, then pick the app.",
+      translate: "<b>Drag to Translate.</b> The text is translated in place on the screen, and its language is detected for you. Tap a paragraph to copy it.",
+      calc: "<b>Drag to Calc.</b> A scientific calculator opens beside the problem, and writes fractions and roots as on paper.",
+      move: "<b>Long-press the tab.</b> Slide it up or down the edge, or drop it on Hide.",
+      settings: "<b>Settings.</b> Where the tab sits, which apps appear, how sending and translation work, and the app’s language."
+    }
+  };
+  var ALT = {
+    ar: { tab: "لسان Ask AI على طرف الشاشة", drag: "التطبيقات حول الإصبع أثناء السحب", select: "مربع حول جزء من الشاشة", translate: "نص مترجم في مكانه", calc: "الآلة الحاسبة بجانب صفحة", move: "تحريك اللسان وزر الإخفاء", settings: "شاشة الإعدادات" },
+    en: { tab: "The Ask AI tab on the edge of the screen", drag: "Apps around the finger while dragging", select: "A box around part of the screen", translate: "Text translated in place", calc: "The calculator beside a page", move: "Moving the tab, with the Hide button", settings: "The settings screen" }
+  };
+  var shot = 0;
+
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+
+  var arOriginal = {};
+  document.querySelectorAll("[data-i18n]").forEach(function (el) { arOriginal[el.dataset.i18n] = el.innerHTML; });
+
+  var saved = store.get("lang");
+  var lang = saved === "ar" || saved === "en" ? saved : (/^ar\b/i.test(navigator.language || "") ? "ar" : "en");
+  var version = "";
+
+  function showShot(i) {
+    shot = (i + SHOTS.length) % SHOTS.length;
+    var name = SHOTS[shot], file = "shots/" + lang + "-" + name + ".webp";
+    var img = document.getElementById("shotImg");
+    if (img.getAttribute("src") !== file) img.src = file;
+    img.alt = "ScreenAsk, " + ALT[lang][name];
+    document.getElementById("shotLink").href = file;
+    document.getElementById("shotCap").innerHTML = CAPS[lang][name];
+    document.getElementById("shotCount").textContent = (shot + 1) + " / " + SHOTS.length;
+    document.querySelectorAll(".gtab").forEach(function (b) { b.setAttribute("aria-selected", b.dataset.shot === name ? "true" : "false"); });
+  }
+
+  // load the other screens once the page is idle, so switching tabs is instant
+  function preloadShots() {
+    SHOTS.forEach(function (n) { var im = new Image(); im.src = "shots/" + lang + "-" + n + ".webp"; });
+  }
+
+  function applyLang(l) {
+    lang = l;
+    document.documentElement.lang = l;
+    document.documentElement.dir = l === "ar" ? "rtl" : "ltr";
+    document.querySelectorAll("[data-i18n]").forEach(function (el) {
+      var k = el.dataset.i18n;
+      if (l === "ar") el.innerHTML = arOriginal[k];
+      else if (typeof T.en[k] === "string") el.innerHTML = T.en[k];
+    });
+    document.querySelectorAll("[data-svg]").forEach(function (el) { el.textContent = T[l].svg[el.dataset.svg]; });
+    document.getElementById("lang").textContent = T[l].langBtn;
+    showShot(shot);
+    document.getElementById("dlVersion").textContent = version ? T[l].version(version) : "";
+    store.set("lang", l);
+  }
+
+  // Not on Android? Say where to open the page. The download link itself works everywhere.
+  var ua = navigator.userAgent || "";
+  if (!/Android/i.test(ua)) document.getElementById("otherNote").hidden = false;
+
+  function copy(btn, text, doneLabel, label) {
+    function done() {
+      btn.textContent = doneLabel; btn.classList.add("done");
+      setTimeout(function () { btn.textContent = label(); btn.classList.remove("done"); }, 1600);
+    }
+    function fallback() {
+      var r = document.createRange(); r.selectNodeContents(btn.previousElementSibling);
+      var s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, fallback);
+    } else fallback();
+  }
+
+  document.getElementById("lang").addEventListener("click", function () { applyLang(lang === "ar" ? "en" : "ar"); preloadShots(); });
+  document.querySelectorAll(".gtab").forEach(function (b) {
+    b.addEventListener("click", function () { showShot(SHOTS.indexOf(b.dataset.shot)); });
+  });
+  document.getElementById("shotPrev").addEventListener("click", function () { showShot(shot - 1); });
+  document.getElementById("shotNext").addEventListener("click", function () { showShot(shot + 1); });
+  document.getElementById("copyNum").addEventListener("click", function (e) {
+    copy(e.currentTarget, "0545769959", T[lang].copied, function () { return T[lang].copyNum; });
+  });
+
+  applyLang(lang);
+  window.addEventListener("load", function () { setTimeout(preloadShots, 500); });
+
+  // Show the current version number; the download link itself always points at the latest release.
+  fetch("https://api.github.com/repos/kal429/ScreenAsk/releases/latest")
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (j) {
+      if (!j || !j.tag_name) return;
+      var n = j.tag_name.replace(/^build-/, "");
+      version = /^\d+$/.test(n) ? "1.0." + n : n;
+      document.getElementById("dlVersion").textContent = T[lang].version(version);
+    })
+    .catch(function () {});
+})();
+</script>
+</body>
+</html>
