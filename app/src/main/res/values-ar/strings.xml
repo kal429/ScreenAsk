@@ -169,8 +169,8 @@
     <string name="setup_how_send_t">إرسال الشاشة كاملة</string>
     <string name="setup_how_send_d">اسحب من اللسان واترك إصبعك على Claude أو Gemini أو ChatGPT.</string>
     <string name="setup_how_tr_t">ترجمة الشاشة</string>
-    <string name="setup_how_tr_d">اسحب من اللسان إلى Translate، فيُترجَم النص في مكانه.</string>
-    <string name="setup_how_tr_d_calc">اسحب من اللسان إلى Translate، فيُترجَم النص في مكانه. واسحب إلى Calc للآلة الحاسبة.</string>
+    <string name="setup_how_tr_d">اسحب من اللسان إلى «ترجمة»، فيُترجَم النص في مكانه.</string>
+    <string name="setup_how_tr_d_calc">اسحب من اللسان إلى «ترجمة»، فيُترجَم النص في مكانه. واسحب إلى «حاسبة» للآلة الحاسبة.</string>
     <string name="setup_how_tap_t">إرسال جزء من الشاشة</string>
     <string name="setup_how_tap_d">اضغط على اللسان، وارسم مربعًا حول ما يهمّك، وأضف رسالة.</string>
     <string name="other_ways_title">طرق أخرى للفتح</string>
