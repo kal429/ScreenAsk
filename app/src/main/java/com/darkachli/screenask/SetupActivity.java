@@ -319,13 +319,18 @@ public class SetupActivity extends Activity {
                     AutoSendService.refreshHandle();
                     preview.setPos(p);
                 }));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, 280), Ui.dp(this, 184));
+        // Drawn with this device's own shape: a wide tablet, or a tall phone.
+        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        float ratio = Math.max(dm.widthPixels, 1) / (float) Math.max(dm.heightPixels, 1);
+        int pw = ratio >= 1 ? 280 : Math.round(Math.max(110, 250 * ratio));
+        int ph = ratio >= 1 ? Math.round(Math.max(150, 280 / ratio)) : 250;
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, pw), Ui.dp(this, ph));
         lp.gravity = Gravity.CENTER_HORIZONTAL;
         lp.topMargin = Ui.dp(this, 16);
         content.addView(preview, lp);
     }
 
-    /** A small drawing of a tablet with the "Ask AI" tab where it will sit. */
+    /** A small drawing of the device with the "Ask AI" tab where it will sit. */
     static final class HandlePreview extends View {
         private int pos;
         private final float d;

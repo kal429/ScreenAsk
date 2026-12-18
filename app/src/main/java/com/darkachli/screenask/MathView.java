@@ -33,6 +33,13 @@ final class MathView extends View {
     private float caretX, caretTop, caretBottom;
     private boolean caretFound;
 
+    // The last drawn layout, for finding where a tap lands.
+    private Row lastRow;
+    private float lastX, lastY;
+    private boolean hitting;
+    private float hitX, hitY, hitBest;
+    private int hitIndex;
+
     MathView(Context c, float sizeSp, boolean alignEnd) {
         super(c);
         this.alignEnd = alignEnd;
@@ -109,6 +116,9 @@ final class MathView extends View {
         }
         caretFound = false;
         row.draw(c, x, y);
+        lastRow = row;
+        lastX = x;
+        lastY = y;
         if (caret >= 0 && caretFound && caretOn) {
             line.setStrokeWidth(Math.max(2f, baseSize * 0.08f));
             c.drawLine(caretX, caretTop, caretX, caretBottom, line);
@@ -164,7 +174,38 @@ final class MathView extends View {
         return row;
     }
 
+    /**
+     * The cursor position nearest a tap at (x, y), in the text given to {@link #set}: anywhere in the line,
+     * also inside a fraction, a power or a root. -1 when nothing is drawn yet.
+     */
+    int caretAt(float x, float y) {
+        if (lastRow == null) return -1;
+        int keep = caret;
+        hitting = true;
+        hitX = x;
+        hitY = y;
+        hitBest = Float.MAX_VALUE;
+        hitIndex = -1;
+        for (int i = 0; i <= text.length(); i++) {
+            caret = i;
+            lastRow.locate(lastX, lastY);
+        }
+        hitting = false;
+        caret = keep;
+        return hitIndex;
+    }
+
     private void recordCaret(float x, float y, float size) {
+        if (hitting) {
+            float top = y - size * 0.82f, bottom = y + size * 0.18f;
+            float dy = hitY < top ? top - hitY : hitY > bottom ? hitY - bottom : 0;
+            float d = Math.abs(hitX - x) + 2 * dy;
+            if (d < hitBest) {
+                hitBest = d;
+                hitIndex = caret;
+            }
+            return;
+        }
         caretFound = true;
         caretX = x;
         caretTop = y - size * 0.82f;

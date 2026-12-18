@@ -130,6 +130,25 @@ public class CalculatorActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(0xFF1B1B1D);
         root.setPadding(dp(8), dp(8), dp(8), dp(8));
+        // Full screen on a phone: keep clear of the status bar, the camera cut-out and the gesture bar.
+        root.setOnApplyWindowInsetsListener((v, ins) -> {
+            int l, t, r, b;
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets i = ins.getInsets(android.view.WindowInsets.Type.systemBars()
+                        | android.view.WindowInsets.Type.displayCutout());
+                l = i.left;
+                t = i.top;
+                r = i.right;
+                b = i.bottom;
+            } else {
+                l = ins.getSystemWindowInsetLeft();
+                t = ins.getSystemWindowInsetTop();
+                r = ins.getSystemWindowInsetRight();
+                b = ins.getSystemWindowInsetBottom();
+            }
+            v.setPadding(dp(8) + l, dp(8) + t, dp(8) + r, dp(8) + b);
+            return ins;
+        });
 
         root.addView(buildLcd(), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         root.addView(buildControlArea(), rowLp(2.3f, 6));
@@ -168,7 +187,7 @@ public class CalculatorActivity extends Activity {
                         k("−", "Rec", "", "", "−", String.valueOf(REC), "")},
                 {k("0", "Rnd", "", "", "0", "#rnd", ""), k("•", "Ran#", "RanInt", "", ".", String.valueOf(RAN), String.valueOf(RANINT)),
                         k("×10ˣ", "π", "e", "", String.valueOf(EXP10), String.valueOf(PI), String.valueOf(EULER)),
-                        k("Ans", "DRG▶", "", "", String.valueOf(ANS), "#drg", ""), k("=", "", "", "", "#eq", "", "")},
+                        k("Ans", "DRG▶︎", "", "", String.valueOf(ANS), "#drg", ""), k("=", "", "", "", "#eq", "", "")},
         };
         View gap = new View(this);
         root.addView(gap, new LinearLayout.LayoutParams(1, dp(6)));
@@ -259,6 +278,11 @@ public class CalculatorActivity extends Activity {
         lcd.addView(modeView);
 
         inputView = new MathView(this, 19, false);
+        // Besides the arrows: tap anywhere in the calculation to put the cursor there.
+        inputView.setOnTouchListener((v, e) -> {
+            if (e.getActionMasked() == MotionEvent.ACTION_UP) tapInput(e.getX(), e.getY());
+            return true;
+        });
         lcd.addView(inputView, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)));
         resultView = new MathView(this, 24, true);
         lcd.addView(resultView, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50)));
@@ -768,6 +792,24 @@ public class CalculatorActivity extends Activity {
         }
     }
 
+    /** A tap on the calculation line: edit it, with the cursor where the finger landed. */
+    private void tapInput(float x, float y) {
+        if (mode == EQN && eqnLines != null) return;
+        if (justEvaluated) {
+            justEvaluated = false;
+            eqnLines = null;
+            if (expr.length() == 0 && !history.isEmpty()) expr.append(history.get(history.size() - 1));
+            resultView.set("", -1);
+        }
+        int at = inputView.caretAt(x, y);
+        if (mode == TABLE) at -= 5; // the "f(X)=" in front
+        if (at < 0) at = mode == TABLE ? 0 : expr.length();
+        cursor = Math.min(at, expr.length());
+        shift = alpha = false;
+        inputView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+        render();
+    }
+
     /** ▲ ▼: between numerator and denominator inside a fraction, between EQN answers, else earlier calculations. */
     private void upDown(int dir) {
         if (eqnLines != null && justEvaluated) {
@@ -1175,11 +1217,11 @@ public class CalculatorActivity extends Activity {
         String[] items = {
                 "MthIO" + on(mathIO), "LineIO" + on(!mathIO),
                 "Deg" + on(env.angle == Calc.DEG), "Rad" + on(env.angle == Calc.RAD), "Gra" + on(env.angle == Calc.GRA),
-                "Fix" + (fmt == Calc.FIX ? " " + fmtDigits + "  ◀" : ""), "Sci" + (fmt == Calc.SCI ? " " + fmtDigits + "  ◀" : ""),
-                "Norm" + (fmt == Calc.NORM1 ? " 1  ◀" : fmt == Calc.NORM2 ? " 2  ◀" : ""),
+                "Fix" + (fmt == Calc.FIX ? " " + fmtDigits + "  ◀︎" : ""), "Sci" + (fmt == Calc.SCI ? " " + fmtDigits + "  ◀︎" : ""),
+                "Norm" + (fmt == Calc.NORM1 ? " 1  ◀︎" : fmt == Calc.NORM2 ? " 2  ◀︎" : ""),
                 "ab/c" + on(mixedFrac), "d/c" + on(!mixedFrac),
                 "CMPLX: " + (polar ? "r∠θ" : "a+bi"), "STAT: Frequency " + (statFreq ? "On" : "Off"),
-                "Disp: " + (comma ? "Comma" : "Dot"), "CONT ◀▶"};
+                "Disp: " + (comma ? "Comma" : "Dot"), "CONT ◀︎▶︎"};
         new AlertDialog.Builder(this).setTitle("SETUP").setItems(items, (d, w) -> {
             switch (w) {
                 case 0:
@@ -1236,7 +1278,7 @@ public class CalculatorActivity extends Activity {
                     });
                     return;
                 case 13:
-                    menu("CONT", new String[]{"◀ Light", "Normal", "Dark ▶"}, (d2, n) -> {
+                    menu("CONT", new String[]{"◀︎ Light", "Normal", "Dark ▶︎"}, (d2, n) -> {
                         contrast = n;
                         savePrefs();
                         applyContrast();
@@ -1252,7 +1294,7 @@ public class CalculatorActivity extends Activity {
     }
 
     private static String on(boolean b) {
-        return b ? "  ◀" : "";
+        return b ? "  ◀︎" : "";
     }
 
     private void clrMenu() {
@@ -1287,7 +1329,7 @@ public class CalculatorActivity extends Activity {
     }
 
     private void drgMenu() {
-        menu("DRG▶", new String[]{"1: °", "2: ʳ", "3: ᵍ"}, (d, w) -> insertAndRender(String.valueOf(w == 0 ? DEG_U : w == 1 ? RAD_U : GRA_U)));
+        menu("DRG▶︎", new String[]{"1: °", "2: ʳ", "3: ᵍ"}, (d, w) -> insertAndRender(String.valueOf(w == 0 ? DEG_U : w == 1 ? RAD_U : GRA_U)));
     }
 
     private void constMenu() {
@@ -1310,7 +1352,7 @@ public class CalculatorActivity extends Activity {
     // ---------- CMPLX and BASE-N ----------
 
     private void cmplxMenu() {
-        menu("CMPLX", numbered("arg", "Conjg", "▶r∠θ", "▶a+bi"), (d, w) -> insertAndRender(String.valueOf(
+        menu("CMPLX", numbered("arg", "Conjg", "▶︎r∠θ", "▶︎a+bi"), (d, w) -> insertAndRender(String.valueOf(
                 w == 0 ? ARG : w == 1 ? CONJ : w == 2 ? TO_POLAR : TO_RECT)));
     }
 
@@ -1367,7 +1409,7 @@ public class CalculatorActivity extends Activity {
                     break;
                 case 4:
                     if (paired) regMenu();
-                    else menu("Distr", numbered("P(", "Q(", "R(", "▶t"), (d2, n) ->
+                    else menu("Distr", numbered("P(", "Q(", "R(", "▶︎t"), (d2, n) ->
                             insertAndRender(String.valueOf(n == 0 ? DIST_P : n == 1 ? DIST_Q : n == 2 ? DIST_R : TO_T)));
                     break;
                 default:

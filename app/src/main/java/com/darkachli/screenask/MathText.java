@@ -131,8 +131,8 @@ final class MathText {
             case RAN: return "Ran#";
             case IMAG: return "i";
             case ANGLE: return "∠";
-            case TO_POLAR: return "▶r∠θ";
-            case TO_RECT: return "▶a+bi";
+            case TO_POLAR: return "▶︎r∠θ";
+            case TO_RECT: return "▶︎a+bi";
             case MAT_A: return "MatA";
             case MAT_B: return "MatB";
             case MAT_C: return "MatC";
@@ -153,7 +153,7 @@ final class MathText {
             case DEG_U: return "°";
             case RAD_U: return "ʳ";
             case GRA_U: return "ᵍ";
-            case TO_T: return "▶t";
+            case TO_T: return "▶︎t";
             case XHAT: return "x̂";
             case YHAT: return "ŷ";
             case XHAT1: return "x̂₁";
