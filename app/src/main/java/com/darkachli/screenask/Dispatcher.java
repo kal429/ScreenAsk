@@ -91,7 +91,9 @@ final class Dispatcher {
 
     static android.os.Bundle launchOptions(Context c) {
         if (Store.split(c)) return splitOptions(c);
-        if (!Store.popup(c)) return null;
+        // Full screen: ask for it outright (mode 1), or an AI app left in a pop-up or split screen
+        // earlier comes back the same way.
+        if (!Store.popup(c)) return withWindowingMode(android.app.ActivityOptions.makeBasic(), 1);
         android.util.DisplayMetrics dm = c.getResources().getDisplayMetrics();
         int w = dm.widthPixels, h = dm.heightPixels;
         boolean landscape = w > h;
