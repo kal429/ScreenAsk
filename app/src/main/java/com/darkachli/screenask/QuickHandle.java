@@ -95,16 +95,17 @@ final class QuickHandle {
     private final Runnable longPress;
     private static final long DOUBLE_TAP_MS = 280;
     private boolean tapPending; // one tap seen: a second one soon after hides the tab instead
-    private final Runnable singleTap = () -> {
-        tapPending = false;
-        cb.openFull();
-    };
+    private final Runnable singleTap;
 
     QuickHandle(Context c, Callbacks cb) {
         this.ctx = c;
         this.cb = cb;
         this.wm = c.getSystemService(WindowManager.class);
         this.dp = c.getResources().getDisplayMetrics().density;
+        this.singleTap = () -> {
+            tapPending = false;
+            cb.openFull();
+        };
         this.longPress = () -> {
             if (moved) return;
             longPressed = true;
