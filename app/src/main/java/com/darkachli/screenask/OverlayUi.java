@@ -95,7 +95,16 @@ final class OverlayUi {
         newChat = new CheckBox(c);
         newChat.setText(R.string.s_new_chat);
         newChat.setTextColor(Color.WHITE);
-        actions.addView(newChat, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        // On a phone the buttons need the whole width: "New chat" gets its own line above them.
+        narrow = c.getResources().getConfiguration().screenWidthDp < 600;
+        if (narrow) {
+            LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+            nlp.topMargin = dp(6);
+            panel.addView(newChat, nlp);
+        } else {
+            actions.addView(newChat, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        }
         actions.addView(action(R.string.s_translate, v -> send(null, true)));
         if (Store.calculator(ctx)) {
             actions.addView(action(R.string.s_calc, v -> {
@@ -109,7 +118,8 @@ final class OverlayUi {
             host.close();
         }));
         actions.addView(action(R.string.s_cancel, v -> host.close()));
-        panel.addView(actions);
+        panel.addView(actions, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
 
         box.addView(panel, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         refresh();
@@ -119,12 +129,23 @@ final class OverlayUi {
         return Math.round(v * ctx.getResources().getDisplayMetrics().density);
     }
 
+    private boolean narrow;
+
     private Button action(int text, View.OnClickListener l) {
         Button b = new Button(ctx, null, android.R.attr.borderlessButtonStyle);
         b.setText(text);
         b.setTextColor(Color.WHITE);
         b.setAllCaps(false);
         b.setOnClickListener(l);
+        if (narrow) {
+            // Equal shares of the width; a long word may take two lines rather than be cut off.
+            b.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            b.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 13);
+            b.setMaxLines(2);
+            b.setMinWidth(0);
+            b.setMinimumWidth(0);
+            b.setPadding(dp(2), b.getPaddingTop(), dp(2), b.getPaddingBottom());
+        }
         return b;
     }
 

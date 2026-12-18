@@ -269,7 +269,8 @@ final class QuickHandle {
                     showPicker();
                 }
                 if (moved) {
-                    int s = sectorFor(dx, dy);
+                    float[] o = fanOrigin();
+                    int s = sectorFor(e.getRawX() - o[0], e.getRawY() - o[1]);
                     if (s != selected) {
                         selected = s;
                         if (s >= 0) handle.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
@@ -451,6 +452,34 @@ final class QuickHandle {
         if (n == 3) return new float[]{-55, 0, 55};
         if (n == 4) return new float[]{-72, -24, 24, 72};
         return new float[]{-82, -41, 0, 41, 82};
+    }
+
+    /** How far the choices sit from the fan's centre: less on a narrow screen, so they all fit. */
+    private float fanRadius() {
+        float r = targets.size() > 3 ? px(184) : px(156);
+        float sin = maxSin();
+        int[] s = screen();
+        float across = (pos == POS_BOTTOM ? s[0] : s[1]) / 2f - px(44);
+        if (sin > 0.01f) r = Math.min(r, across / sin);
+        return Math.max(r, px(110));
+    }
+
+    private float maxSin() {
+        float m = 0;
+        for (float a : angles()) m = Math.max(m, Math.abs(a));
+        return (float) Math.sin(Math.toRadians(m));
+    }
+
+    /** The fan's centre: where the drag started, moved in from the screen's ends so no choice is cut off. */
+    private float[] fanOrigin() {
+        int[] s = screen();
+        float half = fanRadius() * maxSin() + px(44);
+        if (pos == POS_BOTTOM) {
+            float x = half * 2 >= s[0] ? s[0] / 2f : Math.max(half, Math.min(s[0] - half, startX));
+            return new float[]{x, startY};
+        }
+        float y = half * 2 >= s[1] ? s[1] / 2f : Math.max(half, Math.min(s[1] - half, startY));
+        return new float[]{startX, y};
     }
 
     private int sectorFor(float dx, float dy) {
@@ -651,11 +680,12 @@ final class QuickHandle {
             c.drawRect(0, 0, getWidth(), getHeight(), dim);
             int[] loc = new int[2];
             getLocationOnScreen(loc);
-            float ax = startX - loc[0], ay = startY - loc[1];
+            float[] o = fanOrigin();
+            float ax = o[0] - loc[0], ay = o[1] - loc[1];
             float[] in = inward();
             float[] perp = {-in[1], in[0]};
             float[] ang = angles();
-            float radius = targets.size() > 3 ? px(184) : px(156);
+            float radius = fanRadius();
             Paint.FontMetrics fm = text.getFontMetrics();
             for (int i = 0; i < targets.size() && i < ang.length; i++) {
                 Item it = targets.get(i);
