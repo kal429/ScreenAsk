@@ -78,12 +78,15 @@ final class Dispatcher {
         return honorStyle() ? 102 : 5;
     }
 
-    /** Asks for a window mode. Not public API, so some devices may refuse it and open full screen. */
-    static void setWindowingMode(android.app.ActivityOptions o, int mode) {
-        try {
-            android.app.ActivityOptions.class.getMethod("setLaunchWindowingMode", int.class).invoke(o, mode);
-        } catch (Throwable ignored) {
-        }
+    /**
+     * The launch options with a window mode. Android has no public call for it, and Android 17 blocks
+     * the hidden setLaunchWindowingMode(), so the mode is written straight into the options bundle under
+     * the key the system reads it from. A device that does not support the mode opens full screen.
+     */
+    static android.os.Bundle withWindowingMode(android.app.ActivityOptions o, int mode) {
+        android.os.Bundle b = o.toBundle();
+        b.putInt("android.activity.windowingMode", mode);
+        return b;
     }
 
     static android.os.Bundle launchOptions(Context c) {
@@ -99,8 +102,7 @@ final class Dispatcher {
         int top = landscape ? (h - ph) / 2 : h - ph - margin * 4;
         android.app.ActivityOptions o = android.app.ActivityOptions.makeBasic();
         o.setLaunchBounds(new android.graphics.Rect(left, top, left + pw, top + ph));
-        setWindowingMode(o, floatingMode());
-        return o.toBundle();
+        return withWindowingMode(o, floatingMode());
     }
 
     /**
@@ -115,8 +117,7 @@ final class Dispatcher {
         android.app.ActivityOptions o = android.app.ActivityOptions.makeBasic();
         o.setLaunchBounds(half);
         // Honor: 101 puts the AI app in the second half and moves the current app to the first.
-        setWindowingMode(o, honorStyle() ? 101 : 6);
-        return o.toBundle();
+        return withWindowingMode(o, honorStyle() ? 101 : 6);
     }
 
     static int send(Context c, AiTarget t, Uri image, boolean forceNewChat, String caption) {
