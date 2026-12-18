@@ -322,8 +322,8 @@ public class SetupActivity extends Activity {
         // Drawn with this device's own shape: a wide tablet, or a tall phone.
         android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
         float ratio = Math.max(dm.widthPixels, 1) / (float) Math.max(dm.heightPixels, 1);
-        int pw = ratio >= 1 ? 280 : Math.round(Math.max(110, 250 * ratio));
-        int ph = ratio >= 1 ? Math.round(Math.max(150, 280 / ratio)) : 250;
+        int pw = ratio >= 1 ? 280 : Math.round(Math.max(96, 190 * ratio));
+        int ph = ratio >= 1 ? Math.round(Math.max(150, 280 / ratio)) : 190;
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, pw), Ui.dp(this, ph));
         lp.gravity = Gravity.CENTER_HORIZONTAL;
         lp.topMargin = Ui.dp(this, 16);
