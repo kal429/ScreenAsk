@@ -111,6 +111,7 @@ public class AutoSendService extends AccessibilityService {
     /** Ends the current send; the keyboard is allowed again a moment later, once the app has settled. */
     private void finishPending(Pending p, AccessibilityNodeInfo field) {
         Pending.clear();
+        if (p != null && p.needsPaste && p.pasted) Dispatcher.clearClipboard(this);
         if (p != null && p.keyboardOff) {
             if (field != null) field.performAction(AccessibilityNodeInfo.ACTION_CLEAR_FOCUS);
             handler.removeCallbacks(keyboardBack);
@@ -481,6 +482,12 @@ public class AutoSendService extends AccessibilityService {
         schedule(700);
     }
 
+    private static String clip(CharSequence s) {
+        if (s == null) return "null";
+        String t = s.toString().replace('\n', ' ');
+        return t.length() <= 32 ? t : t.substring(0, 32) + "…";
+    }
+
     /** Saves what was on screen when auto-send gave up, so the button can be matched next time. */
     private void report(Pending p, AccessibilityNodeInfo root) {
         String step = !p.picked ? "choose chat" : !p.opened ? "open latest chat" : (p.needsPaste && !p.pasted) ? "paste" : !p.captioned ? "caption" : "Send";
@@ -496,8 +503,11 @@ public class AutoSendService extends AccessibilityService {
             while (!queue.isEmpty() && n < 30) {
                 AccessibilityNodeInfo x = queue.poll();
                 if (x.isVisibleToUser() && (x.isClickable() || x.isEditable())) {
-                    sb.append("• ").append(x.getClassName()).append(" | desc=").append(x.getContentDescription())
-                            .append(" | text=").append(x.getText()).append(" | id=").append(x.getViewIdResourceName())
+                    // Only what is needed to recognise a button: never the user's own typing, and short labels only,
+                    // so no message or chat text from the AI app is kept on the device.
+                    sb.append("• ").append(x.getClassName()).append(" | desc=").append(clip(x.getContentDescription()))
+                            .append(" | text=").append(x.isEditable() ? "(typed text hidden)" : clip(x.getText()))
+                            .append(" | id=").append(x.getViewIdResourceName())
                             .append(" | enabled=").append(x.isEnabled()).append('\n');
                     n++;
                 }

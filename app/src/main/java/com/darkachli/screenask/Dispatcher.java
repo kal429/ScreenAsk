@@ -25,6 +25,20 @@ final class Dispatcher {
     private Dispatcher() {
     }
 
+    /**
+     * Takes the screenshot off the clipboard once auto-send has pasted it, so the next app the user
+     * pastes into cannot read it. Called a few seconds after ScreenAsk put it there.
+     */
+    static void clearClipboard(Context c) {
+        ClipboardManager cm = c.getSystemService(ClipboardManager.class);
+        if (cm == null) return;
+        try {
+            cm.clearPrimaryClip();
+        } catch (RuntimeException ignored) {
+            // The clipboard service refused; the file itself is deleted within the hour anyway.
+        }
+    }
+
     static boolean isInstalled(Context c, AiTarget t) {
         return c.getPackageManager().getLaunchIntentForPackage(t.pkg) != null;
     }
@@ -121,6 +135,12 @@ final class Dispatcher {
         android.util.Log.d("ScreenAsk", "send " + t.key + " service=" + service + " auto=" + auto
                 + " force=" + forceNewChat + " session=" + Store.sessionActive(c, t));
         ClipData clip = ClipData.newUri(c.getContentResolver(), "Screenshot", image);
+        // The screenshot may show private things: keep it out of the clipboard preview and history.
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            android.os.PersistableBundle extras = new android.os.PersistableBundle();
+            extras.putBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE, true);
+            clip.getDescription().setExtras(extras);
+        }
 
         if (oneOff || forceNewChat || !Store.sessionActive(c, t)) {
             Intent share = new Intent(Intent.ACTION_SEND)
