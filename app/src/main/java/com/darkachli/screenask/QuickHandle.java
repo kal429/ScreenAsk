@@ -361,6 +361,7 @@ final class QuickHandle {
 
     private void showDrop() {
         if (drop != null) {
+            drop.loadText();
             drop.setVisibility(View.VISIBLE);
             drop.invalidate();
         }
@@ -381,7 +382,7 @@ final class QuickHandle {
         private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint chip = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final android.graphics.drawable.Drawable close;
-        private final String hide, hint;
+        private String hide, hint;
 
         DropView(Context c) {
             super(c);
@@ -396,8 +397,13 @@ final class QuickHandle {
             text.setTextSize(px(14));
             text.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             close = symbol(R.drawable.ic_close);
-            hide = c.getString(R.string.handle_hide);
-            hint = c.getString(R.string.handle_move_hint);
+            loadText();
+        }
+
+        /** Read the words again each time, so they follow a change of the app's language. */
+        void loadText() {
+            hide = getContext().getString(R.string.handle_hide);
+            hint = getContext().getString(R.string.handle_move_hint);
         }
 
         /** The circle's centre, in screen coordinates (this view covers the whole screen). */
