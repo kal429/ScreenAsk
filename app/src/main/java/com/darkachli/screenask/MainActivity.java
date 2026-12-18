@@ -125,6 +125,7 @@ public class MainActivity extends Activity {
                     AutoSendService.refreshHandle();
                 });
         c.addView(handleList, topGap(8));
+        c.addView(Ui.note(this, getString(R.string.handle_tips)), topGap(8));
 
         // Which AI apps to offer: chosen in setup, changeable here.
         c.addView(Ui.section(this, getString(R.string.ai_apps_title)));

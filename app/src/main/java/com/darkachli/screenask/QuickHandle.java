@@ -25,8 +25,12 @@ import java.util.List;
 
 /**
  * ScreenAsk's own handle on the screen edge (drawn by the accessibility service).
- * - Tap or long-press: opens the full ScreenAsk screen (box selection and message box).
+ * - Tap: opens the full ScreenAsk screen (box selection and message box).
+ * - Double tap: tucks it away as a thin line (tap the line to bring it back), e.g. to watch a video.
  * - Drag out of it: Claude / Gemini / ChatGPT appear; release on one to send the whole screen to it at once.
+ * - Long-press: move it along its edge, or drop it on "Hide" to tuck it away as a thin line (tap the line
+ *   to bring it back).
+ * It also steps aside by itself while an app is full screen (a video, a game), and while the keyboard is open.
  */
 final class QuickHandle {
 
@@ -64,6 +68,7 @@ final class QuickHandle {
 
     private static final long LONG_PRESS_MS = 400;
     private static final int LONG_DP = 104, SHORT_DP = 34; // the tab's length along the edge, and its depth
+    private static final int LINE_LONG_DP = 64, LINE_SHORT_DP = 18; // the touch area of the tucked-away line
 
     private final Context ctx;
     private final WindowManager wm;
@@ -79,10 +84,21 @@ final class QuickHandle {
     // Gesture state
     private float startX, startY;
     private boolean moved, longPressed;
+    private boolean moving, overHide; // long-pressed: following the finger along the edge
+    private boolean hidden; // tucked away by the user
+    private DropView drop;
+    private boolean dropAdded;
+    private int lastW, lastH; // the screen size the handle was placed for
     private int selected = -1;
     private final List<Item> targets = new ArrayList<>();
 
     private final Runnable longPress;
+    private static final long DOUBLE_TAP_MS = 280;
+    private boolean tapPending; // one tap seen: a second one soon after hides the tab instead
+    private final Runnable singleTap = () -> {
+        tapPending = false;
+        cb.openFull();
+    };
 
     QuickHandle(Context c, Callbacks cb) {
         this.ctx = c;
@@ -92,8 +108,9 @@ final class QuickHandle {
         this.longPress = () -> {
             if (moved) return;
             longPressed = true;
+            moving = true;
             handle.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-            cb.openFull();
+            showDrop();
         };
     }
 
@@ -112,24 +129,99 @@ final class QuickHandle {
 
     private void add() {
         handle = new HandleView(ctx);
-        boolean bottom = pos == POS_BOTTOM;
+        hidden = Store.handleHidden(ctx);
         // A tab you can see and hit easily. On the side edges it also switches off the system's
         // back swipe where it sits, so touching it never goes back.
-        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
-                bottom ? px(LONG_DP) : px(SHORT_DP), bottom ? px(SHORT_DP) : px(LONG_DP),
+        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(1, 1,
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
                         | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
                 PixelFormat.TRANSLUCENT);
-        lp.gravity = bottom ? Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL
-                : (pos == POS_RIGHT ? Gravity.END : Gravity.START) | Gravity.CENTER_VERTICAL;
-        lp.y = bottom ? px(22) : 0; // above the system's swipe-home area
+        place(lp);
         handle.setOnTouchListener(this::onTouch);
+        // The "Hide" layer goes in first, so it lies under the tab while the tab is being moved.
+        drop = new DropView(ctx);
+        drop.setVisibility(View.GONE);
+        wm.addView(drop, new WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                PixelFormat.TRANSLUCENT));
+        dropAdded = true;
         wm.addView(handle, lp);
         handleAdded = true;
     }
 
+    /** The whole screen, system bars included (the handle is laid out in screen coordinates). */
+    private int[] screen() {
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            Rect b = wm.getMaximumWindowMetrics().getBounds();
+            return new int[]{b.width(), b.height()};
+        }
+        android.util.DisplayMetrics dm = ctx.getResources().getDisplayMetrics();
+        return new int[]{dm.widthPixels, dm.heightPixels};
+    }
+
+    /** Size and place the handle: on its edge, at the saved spot along it; a thin line when tucked away. */
+    private void place(WindowManager.LayoutParams lp) {
+        boolean bottom = pos == POS_BOTTOM;
+        int along = px(hidden ? LINE_LONG_DP : LONG_DP), depth = px(hidden ? LINE_SHORT_DP : SHORT_DP);
+        int fullAlong = px(LONG_DP), fullDepth = px(SHORT_DP);
+        int[] s = screen();
+        lastW = s[0];
+        lastH = s[1];
+        float off = Store.handleOffset(ctx, pos);
+        lp.width = bottom ? along : depth;
+        lp.height = bottom ? depth : along;
+        if (bottom) {
+            lp.gravity = Gravity.BOTTOM | Gravity.LEFT;
+            lp.x = Math.round(off * (s[0] - fullAlong)) + (fullAlong - along) / 2;
+            lp.y = px(22) + (fullDepth - depth) / 2; // above the system's swipe-home area
+        } else {
+            lp.gravity = Gravity.TOP | (pos == POS_RIGHT ? Gravity.RIGHT : Gravity.LEFT);
+            lp.x = 0;
+            lp.y = Math.round(off * (s[1] - fullAlong)) + (fullAlong - along) / 2;
+        }
+    }
+
+    private void relayout() {
+        if (!handleAdded) return;
+        WindowManager.LayoutParams lp = (WindowManager.LayoutParams) handle.getLayoutParams();
+        place(lp);
+        wm.updateViewLayout(handle, lp);
+        handle.invalidate();
+    }
+
+    /**
+     * Called often by the service: hides the handle while the keyboard is open, while ScreenAsk's own screen
+     * shows or while an app is full screen (a video, a game), and keeps it in place when the screen turns.
+     */
+    void tick(boolean keyboard, boolean ownScreen) {
+        if (!handleAdded || moving) return;
+        int[] s = screen();
+        if (s[0] != lastW || s[1] != lastH) relayout();
+        setVisible(!keyboard && !ownScreen && !fullScreen());
+    }
+
+    /** True while the app in front hides the status bar: a full-screen video, a game, a photo viewer. */
+    private boolean fullScreen() {
+        if (android.os.Build.VERSION.SDK_INT < 30) return false;
+        android.view.WindowInsets wi = handle.getRootWindowInsets();
+        return wi != null && !wi.isVisible(android.view.WindowInsets.Type.statusBars());
+    }
+
+    private void setHidden(boolean h) {
+        hidden = h;
+        Store.setHandleHidden(ctx, h);
+        relayout();
+    }
+
     void remove() {
+        main.removeCallbacks(singleTap);
+        tapPending = false;
+        if (dropAdded && drop != null) wm.removeViewImmediate(drop);
+        dropAdded = false;
         hidePicker();
         if (handleAdded) wm.removeViewImmediate(handle);
         handleAdded = false;
@@ -153,10 +245,16 @@ final class QuickHandle {
                 startY = e.getRawY();
                 moved = false;
                 longPressed = false;
+                moving = false;
                 selected = -1;
-                main.postDelayed(longPress, LONG_PRESS_MS);
+                if (!hidden) main.postDelayed(longPress, LONG_PRESS_MS);
                 return true;
             case MotionEvent.ACTION_MOVE: {
+                if (hidden) return true;
+                if (moving) {
+                    follow(e.getRawX(), e.getRawY());
+                    return true;
+                }
                 if (longPressed) return true;
                 float dx = e.getRawX() - startX, dy = e.getRawY() - startY;
                 if (!moved && Math.hypot(dx, dy) > px(16)) {
@@ -176,9 +274,28 @@ final class QuickHandle {
             }
             case MotionEvent.ACTION_UP:
                 main.removeCallbacks(longPress);
+                if (hidden) {
+                    // A tap on the thin line brings the tab back.
+                    handle.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                    setHidden(false);
+                    return true;
+                }
+                if (moving) {
+                    endMove(true);
+                    return true;
+                }
                 if (longPressed) return true;
                 if (!moved) {
-                    cb.openFull(); // a tap also opens the full screen
+                    // One tap opens the full screen; two quick taps tuck the tab away.
+                    if (tapPending) {
+                        main.removeCallbacks(singleTap);
+                        tapPending = false;
+                        handle.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                        setHidden(true);
+                    } else {
+                        tapPending = true;
+                        main.postDelayed(singleTap, DOUBLE_TAP_MS);
+                    }
                     return true;
                 }
                 int s = selected;
@@ -192,10 +309,124 @@ final class QuickHandle {
                 return true;
             case MotionEvent.ACTION_CANCEL:
                 main.removeCallbacks(longPress);
+                if (moving) endMove(false);
                 hidePicker();
                 return true;
             default:
                 return true;
+        }
+    }
+
+    // ---------- Moving and hiding ----------
+
+    /** While moving: the tab slides along its edge under the finger; the "Hide" circle lights up when reached. */
+    private void follow(float rx, float ry) {
+        WindowManager.LayoutParams lp = (WindowManager.LayoutParams) handle.getLayoutParams();
+        int[] s = screen();
+        if (pos == POS_BOTTOM) lp.x = Math.max(0, Math.min(s[0] - lp.width, Math.round(rx - lp.width / 2f)));
+        else lp.y = Math.max(0, Math.min(s[1] - lp.height, Math.round(ry - lp.height / 2f)));
+        wm.updateViewLayout(handle, lp);
+        boolean over = drop != null && drop.isOver(rx, ry);
+        if (over != overHide) {
+            overHide = over;
+            handle.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+            handle.setAlpha(over ? 0.4f : 1f);
+            if (drop != null) drop.invalidate();
+        }
+    }
+
+    private void endMove(boolean keep) {
+        moving = false;
+        hideDrop();
+        handle.setAlpha(1f);
+        WindowManager.LayoutParams lp = (WindowManager.LayoutParams) handle.getLayoutParams();
+        int[] s = screen();
+        if (keep && !overHide) {
+            float off = pos == POS_BOTTOM ? lp.x / (float) Math.max(1, s[0] - lp.width)
+                    : lp.y / (float) Math.max(1, s[1] - lp.height);
+            Store.setHandleOffset(ctx, pos, off);
+        }
+        boolean hide = keep && overHide;
+        overHide = false;
+        if (hide) setHidden(true);
+        else relayout();
+    }
+
+    private void showDrop() {
+        if (drop != null) {
+            drop.setVisibility(View.VISIBLE);
+            drop.invalidate();
+        }
+    }
+
+    private void hideDrop() {
+        if (drop != null) drop.setVisibility(View.GONE);
+    }
+
+    /**
+     * Shown while the tab is being moved: a dim layer, a hint at the top and a "Hide" circle in the middle
+     * of the screen to drop the tab on.
+     */
+    private final class DropView extends View {
+        private final Paint dim = new Paint();
+        private final Paint disc = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint chip = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.drawable.Drawable close;
+        private final String hide, hint;
+
+        DropView(Context c) {
+            super(c);
+            dim.setColor(0x66000000);
+            disc.setColor(0xF2202124);
+            ring.setStyle(Paint.Style.STROKE);
+            ring.setStrokeWidth(px(2));
+            ring.setColor(Color.WHITE);
+            chip.setColor(0xF2202124);
+            text.setColor(Color.WHITE);
+            text.setTextAlign(Paint.Align.CENTER);
+            text.setTextSize(px(14));
+            text.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            close = symbol(R.drawable.ic_close);
+            hide = c.getString(R.string.handle_hide);
+            hint = c.getString(R.string.handle_move_hint);
+        }
+
+        /** The circle's centre, in screen coordinates (this view covers the whole screen). */
+        private float[] target() {
+            int[] s = screen();
+            return new float[]{s[0] / 2f, s[1] * 0.42f};
+        }
+
+        boolean isOver(float x, float y) {
+            float[] t = target();
+            return Math.hypot(x - t[0], y - t[1]) < px(64);
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            c.drawRect(0, 0, getWidth(), getHeight(), dim);
+            int[] loc = new int[2];
+            getLocationOnScreen(loc);
+            float[] t = target();
+            float cx = t[0] - loc[0], cy = t[1] - loc[1];
+            float r = overHide ? px(40) : px(32);
+            c.drawCircle(cx, cy, r, disc);
+            if (overHide) c.drawCircle(cx, cy, r, ring);
+            if (close != null) {
+                int h = px(12);
+                close.setBounds(Math.round(cx) - h, Math.round(cy) - h, Math.round(cx) + h, Math.round(cy) + h);
+                close.draw(c);
+            }
+            Paint.FontMetrics fm = text.getFontMetrics();
+            c.drawText(hide, cx, cy + r + px(10) - fm.ascent, text);
+
+            // The hint, on a dark chip near the top.
+            float tw = text.measureText(hint), pad = px(14), hy = Math.max(px(96), getHeight() * 0.16f);
+            RectF b = new RectF(getWidth() / 2f - tw / 2 - pad, hy - px(18), getWidth() / 2f + tw / 2 + pad, hy + px(18));
+            c.drawRoundRect(b, px(18), px(18), chip);
+            c.drawText(hint, getWidth() / 2f, hy - (fm.ascent + fm.descent) / 2, text);
         }
     }
 
@@ -332,6 +563,21 @@ final class QuickHandle {
         protected void onDraw(Canvas c) {
             float w = getWidth(), h = getHeight();
             boolean bottom = pos == POS_BOTTOM;
+            if (hidden) {
+                // Tucked away: a thin line in the AI colours, against the edge.
+                int[] cols = {AiTarget.CLAUDE.color, AiTarget.GEMINI.color, AiTarget.CHATGPT.color};
+                float t = px(5), len = px(44);
+                RectF l;
+                if (bottom) l = new RectF((w - len) / 2, (h - t) / 2, (w + len) / 2, (h + t) / 2);
+                else if (pos == POS_LEFT) l = new RectF(0, (h - len) / 2, t, (h + len) / 2);
+                else l = new RectF(w - t, (h - len) / 2, w, (h + len) / 2);
+                stripe.setShader(bottom ? new LinearGradient(l.left, 0, l.right, 0, cols, null, Shader.TileMode.CLAMP)
+                        : new LinearGradient(0, l.top, 0, l.bottom, cols, null, Shader.TileMode.CLAMP));
+                stripe.setAlpha(210);
+                c.drawRoundRect(l, t / 2, t / 2, stripe);
+                stripe.setAlpha(255);
+                return;
+            }
             RectF r = new RectF(0, 0, w, h);
             tabPath(r, px(12));
             c.drawPath(shape, body);

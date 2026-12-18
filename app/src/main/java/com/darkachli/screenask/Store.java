@@ -175,7 +175,7 @@ public final class Store {
         prefs(c).edit().putString(KEY_TR_MODE, mode).apply();
     }
 
-    /** Show ScreenAsk's own handle (tap/long-press: full screen; drag: quick send). On by default. */
+    /** Show ScreenAsk's own handle (tap: full screen; drag: quick send; long-press: move or hide). On by default. */
     public static boolean handleEnabled(Context c) {
         return prefs(c).getBoolean(KEY_HANDLE, true);
     }
@@ -196,6 +196,24 @@ public final class Store {
 
     public static void setCalculator(Context c, boolean on) {
         prefs(c).edit().putBoolean(KEY_CALC, on).apply();
+    }
+
+    /** Where along its edge the handle sits, from 0 (left / top) to 1 (right / bottom). Kept for each edge. */
+    public static float handleOffset(Context c, int pos) {
+        return prefs(c).getFloat("quick_handle_off_" + pos, 0.5f);
+    }
+
+    public static void setHandleOffset(Context c, int pos, float off) {
+        prefs(c).edit().putFloat("quick_handle_off_" + pos, Math.max(0f, Math.min(1f, off))).apply();
+    }
+
+    /** The user tucked the handle away: only a thin line shows until it is tapped. */
+    public static boolean handleHidden(Context c) {
+        return prefs(c).getBoolean("quick_handle_hidden", false);
+    }
+
+    public static void setHandleHidden(Context c, boolean hidden) {
+        prefs(c).edit().putBoolean("quick_handle_hidden", hidden).apply();
     }
 
     /** Where the handle sits: QuickHandle.POS_BOTTOM, POS_RIGHT or POS_LEFT. */

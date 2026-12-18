@@ -184,4 +184,7 @@
     <string name="calc_add_row">إضافة سطر</string>
     <string name="calc_on">الآلة الحاسبة</string>
     <string name="calc_on_desc">آلة حاسبة علمية في لسان «Ask AI» وفي قائمة ملء الشاشة.</string>
+    <string name="handle_hide">إخفاء</string>
+    <string name="handle_move_hint">حرّكه على طول الحافة، أو أفلته على «إخفاء»</string>
+    <string name="handle_tips">اضغط مطوّلًا على اللسان لتحريكه على طول الحافة. اضغط عليه مرتين لإخفائه: يبقى خط رفيع، اضغط عليه ليعود اللسان. ويختفي أيضًا وحده أثناء مشاهدة فيديو أو لعبة بملء الشاشة.</string>
 </resources>

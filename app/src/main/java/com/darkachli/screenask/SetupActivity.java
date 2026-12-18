@@ -328,6 +328,7 @@ public class SetupActivity extends Activity {
         lp.gravity = Gravity.CENTER_HORIZONTAL;
         lp.topMargin = Ui.dp(this, 16);
         content.addView(preview, lp);
+        add(Ui.note(this, getString(R.string.handle_tips)));
     }
 
     /** A small drawing of the device with the "Ask AI" tab where it will sit. */

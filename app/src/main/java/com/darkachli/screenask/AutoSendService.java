@@ -248,7 +248,7 @@ public class AutoSendService extends AccessibilityService {
                     }
                 }
             }
-            quick.setVisible(!ime && !CaptureActivity.isShowing());
+            quick.tick(ime, CaptureActivity.isShowing());
             if (ime != lastIme) {
                 lastIme = ime;
                 Log.d(TAG, "keyboard on screen=" + ime);

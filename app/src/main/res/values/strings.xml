@@ -185,4 +185,7 @@
     <string name="calc_add_row">Add a row</string>
     <string name="calc_on">Calculator</string>
     <string name="calc_on_desc">A scientific calculator in the “Ask AI” tab and the full-screen menu.</string>
+    <string name="handle_hide">Hide</string>
+    <string name="handle_move_hint">Slide along the edge, or drop on Hide</string>
+    <string name="handle_tips">Long-press the tab to slide it along the edge. Double-tap it to hide it: a thin line stays, tap the line to bring the tab back. It also hides by itself while a video or game is full screen.</string>
 </resources>
