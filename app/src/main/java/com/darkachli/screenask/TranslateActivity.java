@@ -467,16 +467,30 @@ public class TranslateActivity extends Activity {
     }
 
     private void detectLanguage() {
+        // Judge by the real sentences: short bits such as the clock, an address bar or button names
+        // are often in another language (or none) and made French pages come out as "English".
         StringBuilder all = new StringBuilder();
         for (Block b : blocks) {
             if (all.length() > 2000) break;
-            all.append(b.text).append(". ");
+            if (b.text.trim().length() >= 20) all.append(b.text).append(". ");
         }
-        if (identifier == null) identifier = LanguageIdentification.getClient();
+        if (all.length() == 0) for (Block b : blocks) all.append(b.text).append(". ");
+        if (identifier == null) {
+            identifier = LanguageIdentification.getClient(new com.google.mlkit.nl.languageid.LanguageIdentificationOptions
+                    .Builder().setConfidenceThreshold(0.2f).build());
+        }
         final int mine = run;
-        identifier.identifyLanguage(all.toString())
-                .addOnSuccessListener(code -> {
-                    if (mine == run) translate(code);
+        identifier.identifyPossibleLanguages(all.toString())
+                .addOnSuccessListener(list -> {
+                    if (mine != run) return;
+                    String code = "und";
+                    for (com.google.mlkit.nl.languageid.IdentifiedLanguage l : list) {
+                        if (!"und".equals(l.getLanguageTag()) && TranslateLanguage.fromLanguageTag(l.getLanguageTag()) != null) {
+                            code = l.getLanguageTag();
+                            break;
+                        }
+                    }
+                    translate(code);
                 })
                 .addOnFailureListener(e -> {
                     if (mine == run) translate("en");
