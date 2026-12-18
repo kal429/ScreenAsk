@@ -188,4 +188,6 @@
     <string name="tl_close">Close</string>
     <string name="calc_solve_start">first guess</string>
     <string name="calc_add_row">Add a row</string>
+    <string name="calc_on">Calculator</string>
+    <string name="calc_on_desc">A scientific calculator in the “Ask AI” tab and the full-screen menu.</string>
 </resources>

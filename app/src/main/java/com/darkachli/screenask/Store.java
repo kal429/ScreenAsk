@@ -25,6 +25,7 @@ public final class Store {
     private static final String KEY_DIAG = "autosend_diag";
     private static final String KEY_POPUP = "popup_window";
     private static final String KEY_HANDLE = "quick_handle";
+    private static final String KEY_CALC = "calculator";
     private static final String KEY_SPLIT = "split_screen";
     private static final String KEY_SETUP = "setup_done";
     private static final String KEY_AIS = "enabled_ais";
@@ -181,6 +182,20 @@ public final class Store {
 
     public static void setHandleEnabled(Context c, boolean on) {
         prefs(c).edit().putBoolean(KEY_HANDLE, on).apply();
+    }
+
+    /**
+     * Offer the calculator (in the "Ask AI" tab and the full-screen menu). On by default on a tablet,
+     * off on a phone; the user can change it in setup and in settings.
+     */
+    public static boolean calculator(Context c) {
+        if (!BuildConfig.HAS_CALCULATOR) return false;
+        boolean tablet = c.getResources().getConfiguration().smallestScreenWidthDp >= 600;
+        return prefs(c).getBoolean(KEY_CALC, tablet);
+    }
+
+    public static void setCalculator(Context c, boolean on) {
+        prefs(c).edit().putBoolean(KEY_CALC, on).apply();
     }
 
     /** Where the handle sits: QuickHandle.POS_BOTTOM, POS_RIGHT or POS_LEFT. */

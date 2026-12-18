@@ -227,6 +227,11 @@ public class SetupActivity extends Activity {
             aiList.check(t.ordinal(), installed && Store.aiEnabled(this, t));
         }
         add(aiList);
+        if (BuildConfig.HAS_CALCULATOR) {
+            // The calculator is optional too: on by default on a tablet, off on a phone.
+            Ui.switchRow(content, getString(R.string.calc_on), getString(R.string.calc_on_desc),
+                    (b, on) -> Store.setCalculator(this, on)).setChecked(Store.calculator(this));
+        }
     }
 
     // Step 3: how the AI opens
@@ -504,7 +509,7 @@ public class SetupActivity extends Activity {
         add(Ui.body(this, getString(R.string.setup_done_body, getString(where))));
         Ui.howRow(content, R.drawable.ic_send, getString(R.string.setup_how_send_t), getString(R.string.setup_how_send_d));
         Ui.howRow(content, R.drawable.ic_translate, getString(R.string.setup_how_tr_t),
-                getString(BuildConfig.HAS_CALCULATOR ? R.string.setup_how_tr_d_calc : R.string.setup_how_tr_d));
+                getString(Store.calculator(this) ? R.string.setup_how_tr_d_calc : R.string.setup_how_tr_d));
         Ui.howRow(content, R.drawable.ic_touch_app, getString(R.string.setup_how_tap_t), getString(R.string.setup_how_tap_d));
         add(Ui.note(this, getString(R.string.setup_done_later)));
 

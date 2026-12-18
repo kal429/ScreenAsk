@@ -97,7 +97,7 @@ final class OverlayUi {
         newChat.setTextColor(Color.WHITE);
         actions.addView(newChat, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         actions.addView(action(R.string.s_translate, v -> send(null, true)));
-        if (BuildConfig.HAS_CALCULATOR) {
+        if (Store.calculator(ctx)) {
             actions.addView(action(R.string.s_calc, v -> {
                 CalculatorActivity.open(ctx);
                 host.close();

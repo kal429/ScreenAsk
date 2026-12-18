@@ -187,4 +187,6 @@
     <string name="tl_close">إغلاق</string>
     <string name="calc_solve_start">قيمة البداية</string>
     <string name="calc_add_row">إضافة سطر</string>
+    <string name="calc_on">الآلة الحاسبة</string>
+    <string name="calc_on_desc">آلة حاسبة علمية في لسان «Ask AI» وفي قائمة ملء الشاشة.</string>
 </resources>

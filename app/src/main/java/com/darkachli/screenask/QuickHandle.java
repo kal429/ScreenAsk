@@ -238,7 +238,7 @@ final class QuickHandle {
             android.graphics.drawable.Drawable d = Ui.appIcon(ctx, t);
             targets.add(new Item(Item.AI, t.label, t.color, t, d, d == null));
         }
-        if (BuildConfig.HAS_CALCULATOR) {
+        if (Store.calculator(ctx)) {
             targets.add(new Item(Item.CALC, ctx.getString(R.string.pick_calc), 0xFF4A5560, null,
                     symbol(R.drawable.ic_calculate), true));
         }

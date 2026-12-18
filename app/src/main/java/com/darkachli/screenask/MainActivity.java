@@ -39,7 +39,7 @@ public class MainActivity extends Activity {
     private static final int MAX_WIDTH_DP = 720;
 
     private Ui.Status a11yStatus, assistStatus;
-    private MaterialSwitch handleSwitch, autoSwitch, keepSwitch;
+    private MaterialSwitch handleSwitch, autoSwitch, keepSwitch, calcSwitch;
     private Ui.Options handleList, modeList, trModeList, trAiList, claudeList, aiList;
     private LinearLayout claudeBox, trAiHolder, diagBox;
     private TextInputLayout projectField;
@@ -107,11 +107,8 @@ public class MainActivity extends Activity {
         c.addView(Ui.section(this, getString(R.string.how_title)));
         Ui.howRow(c, R.drawable.ic_send, getString(R.string.setup_how_send_t), getString(R.string.setup_how_send_d));
         Ui.howRow(c, R.drawable.ic_translate, getString(R.string.setup_how_tr_t),
-                getString(BuildConfig.HAS_CALCULATOR ? R.string.setup_how_tr_d_calc : R.string.setup_how_tr_d));
+                getString(Store.calculator(this) ? R.string.setup_how_tr_d_calc : R.string.setup_how_tr_d));
         Ui.howRow(c, R.drawable.ic_touch_app, getString(R.string.setup_how_tap_t), getString(R.string.setup_how_tap_d));
-        if (BuildConfig.HAS_CALCULATOR) {
-            c.addView(Ui.button(this, Ui.OUTLINED, getString(R.string.calc_open), v -> CalculatorActivity.open(this)), topGap(8));
-        }
 
         // The "Ask AI" tab
         c.addView(Ui.section(this, getString(R.string.handle_title)));
@@ -151,6 +148,20 @@ public class MainActivity extends Activity {
             aisChanged();
         });
         c.addView(aiList, topGap(4));
+
+        // The calculator: optional, like the AI apps.
+        if (BuildConfig.HAS_CALCULATOR) {
+            c.addView(Ui.section(this, getString(R.string.s_calc)));
+            View calcOpen = Ui.button(this, Ui.OUTLINED, getString(R.string.calc_open), v -> CalculatorActivity.open(this));
+            calcSwitch = Ui.switchRow(c, getString(R.string.calc_on), getString(R.string.calc_on_desc), (b, on) -> {
+                if (refreshing) return;
+                Store.setCalculator(this, on);
+                calcOpen.setVisibility(on ? View.VISIBLE : View.GONE);
+            });
+            calcSwitch.setChecked(Store.calculator(this));
+            calcOpen.setVisibility(Store.calculator(this) ? View.VISIBLE : View.GONE);
+            c.addView(calcOpen, topGap(8));
+        }
 
         // Sending
         c.addView(Ui.section(this, getString(R.string.setup_send_title)));
