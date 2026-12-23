@@ -45,6 +45,7 @@ public class MainActivity extends Activity {
     private LinearLayout chats;
     private MaterialButton update;
     private View splitSide;
+    private GuideView guide;
     private boolean refreshing;
 
     @Override
@@ -111,10 +112,8 @@ public class MainActivity extends Activity {
 
         // How to use
         c.addView(Ui.section(this, getString(R.string.how_title)));
-        Ui.howRow(c, R.drawable.ic_send, getString(R.string.setup_how_send_t), getString(R.string.setup_how_send_d));
-        Ui.howRow(c, R.drawable.ic_translate, getString(R.string.setup_how_tr_t),
-                getString(Store.calculator(this) ? R.string.setup_how_tr_d_calc : R.string.setup_how_tr_d));
-        Ui.howRow(c, R.drawable.ic_touch_app, getString(R.string.setup_how_tap_t), getString(R.string.setup_how_tap_d));
+        guide = new GuideView(this);
+        c.addView(guide);
 
         // The "Ask AI" tab
         c.addView(Ui.section(this, getString(R.string.handle_title)));
@@ -130,6 +129,7 @@ public class MainActivity extends Activity {
                 .onPick(p -> {
                     Store.setHandlePos(this, p);
                     AutoSendService.refreshHandle();
+                    guide.refresh();
                 });
         c.addView(handleList, topGap(8));
         c.addView(Ui.note(this, getString(R.string.handle_tips)), topGap(8));
@@ -342,6 +342,7 @@ public class MainActivity extends Activity {
 
     /** After the chosen AI apps change: the Claude section, the translation AI list and the chat cards follow. */
     private void aisChanged() {
+        guide.refresh();
         claudeBox.setVisibility(Store.aiEnabled(this, AiTarget.CLAUDE) ? View.VISIBLE : View.GONE);
         trAiHolder.removeAllViews();
         trAiList = new Ui.Options(this, false).onPick(i -> Store.setTranslateAi(this, AiTarget.values()[i].key));

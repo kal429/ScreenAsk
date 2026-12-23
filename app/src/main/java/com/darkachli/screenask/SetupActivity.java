@@ -46,13 +46,13 @@ import java.util.Locale;
 /**
  * First-run setup, step by step:
  * 1 welcome and language, 2 which AI apps, 3 how the AI opens, 4 sending (auto-send, same chat, Claude),
- * 5 where the "Ask AI" tab sits, 6 translation, 7 accessibility (with the prominent disclosure Google Play
- * requires before asking for it), 8 notifications and battery (Android's own "Allow" windows) and how to use it.
+ * 5 where the "Ask AI" tab sits, 6 its shortcuts, shown by a moving picture, 7 translation, 8 accessibility (with the
+ * prominent disclosure Google Play requires before asking for it), 9 notifications and battery (Android's own "Allow" windows) and how to use it.
  * Every choice is saved as soon as it is made, and can be changed later in the settings.
  */
 public class SetupActivity extends Activity {
 
-    private static final int STEPS = 8;
+    private static final int STEPS = 9;
     private static final int MAX_WIDTH_DP = 640;
     private int step = 0;
     private LinearLayout content;
@@ -179,9 +179,12 @@ public class SetupActivity extends Activity {
                 showHandle();
                 break;
             case 5:
-                showTranslation();
+                showGuide();
                 break;
             case 6:
+                showTranslation();
+                break;
+            case 7:
                 showAccessibility();
                 break;
             default:
@@ -432,7 +435,13 @@ public class SetupActivity extends Activity {
         }
     }
 
-    // Step 6: translation
+    // Step 6: the tab's shortcuts, on a small moving device
+    private void showGuide() {
+        add(Ui.headline(this, getString(R.string.guide_title)));
+        add(new GuideView(this));
+    }
+
+    // Step 7: translation
     private void showTranslation() {
         add(Ui.headline(this, getString(R.string.setup_tr_title)));
         add(Ui.section(this, getString(R.string.tr_mode)));
@@ -572,7 +581,7 @@ public class SetupActivity extends Activity {
                 || all.contains(cn.flattenToShortString().toLowerCase(Locale.ROOT));
     }
 
-    // Step 8: notifications, battery, and how to use it
+    // Step 9: notifications, battery, and how to use it
     private void showDone() {
         add(Ui.headline(this, getString(R.string.setup_done_title)));
         int where = Store.handlePos(this) == QuickHandle.POS_LEFT ? R.string.setup_done_left
@@ -582,6 +591,7 @@ public class SetupActivity extends Activity {
         Ui.howRow(content, R.drawable.ic_translate, getString(R.string.setup_how_tr_t),
                 getString(Store.calculator(this) ? R.string.setup_how_tr_d_calc : R.string.setup_how_tr_d));
         Ui.howRow(content, R.drawable.ic_touch_app, getString(R.string.setup_how_tap_t), getString(R.string.setup_how_tap_d));
+        Ui.howRow(content, R.drawable.ic_open_with, getString(R.string.guide_move_t), getString(R.string.guide_move_d));
         add(Ui.note(this, getString(R.string.setup_done_later)));
 
         batteryStatus = new Ui.Status(this);
