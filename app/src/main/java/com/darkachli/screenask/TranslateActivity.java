@@ -171,7 +171,7 @@ public class TranslateActivity extends Activity {
         root.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         // A floating Material toolbar: from-language, to-language, original/translation, copy all, close.
-        LinearLayout bar = new LinearLayout(this);
+        bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPaddingRelative(dp(8), dp(4), dp(4), dp(4));
@@ -186,6 +186,8 @@ public class TranslateActivity extends Activity {
             m.setIconResource(R.drawable.ic_arrow_drop_down);
             m.setIconGravity(com.google.android.material.button.MaterialButton.ICON_GRAVITY_TEXT_END);
             m.setIconPadding(dp(2));
+            m.setMaxLines(1);
+            m.setEllipsize(android.text.TextUtils.TruncateAt.END);
             m.setTextColor(Ui.onSurface(this));
             m.setIconTint(android.content.res.ColorStateList.valueOf(Ui.onSurfaceVariant(this)));
         }
@@ -193,15 +195,18 @@ public class TranslateActivity extends Activity {
         arrow.setImageResource(R.drawable.ic_arrow_forward);
         arrow.setColorFilter(Ui.onSurfaceVariant(this));
         arrow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        original = Ui.button(this, Ui.PLAIN, getString(R.string.tl_original), v -> {
+        View.OnClickListener flip = v -> {
             clearSelection();
             showOriginal = !showOriginal;
             words.clear();
-            original.setText(showOriginal ? R.string.tl_translated : R.string.tl_original);
+            fitBar();
             view.invalidate();
-        });
-        com.google.android.material.button.MaterialButton copyAllBtn = Ui.button(this, Ui.PLAIN,
-                getString(R.string.tl_copy), v -> copyAll());
+        };
+        original = Ui.button(this, Ui.PLAIN, "", flip);
+        originalIcon = Ui.button(this, Ui.ICON, "", flip); // instead of the word, where there is no room for it
+        originalIcon.setIconResource(R.drawable.ic_translate);
+        copyAllBtn = Ui.button(this, Ui.PLAIN, "", v -> copyAll());
+        copyAllBtn.setContentDescription(getString(R.string.tl_copy));
         copyAllBtn.setIconResource(R.drawable.ic_content_copy);
         com.google.android.material.button.MaterialButton close = Ui.button(this, Ui.ICON, "", v -> finish());
         close.setIconResource(R.drawable.ic_close);
@@ -217,6 +222,7 @@ public class TranslateActivity extends Activity {
         bar.addView(tgtBtn, Ui.wrap());
         bar.addView(divider, dlp);
         bar.addView(original, Ui.wrap());
+        bar.addView(originalIcon, Ui.wrap());
         bar.addView(copyAllBtn, Ui.wrap());
         bar.addView(close, Ui.wrap());
         FrameLayout.LayoutParams barLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -265,6 +271,7 @@ public class TranslateActivity extends Activity {
                 bottom = in.bottom;
             }
             barLp.topMargin = top + dp(10);
+            statusBar = top;
             insetBottom = bottom;
             bar.setLayoutParams(barLp);
             placeStatus(root, stLp);
@@ -346,12 +353,45 @@ public class TranslateActivity extends Activity {
     }
 
     private void updateLangButtons() {
-        String src;
-        if (source != null) src = langName(source);
-        else if (detected != null) src = getString(R.string.tl_auto_found, langName(detected));
-        else src = getString(R.string.tl_auto);
-        srcBtn.setText(src);
         tgtBtn.setText(langName(target));
+        fitBar();
+    }
+
+    private LinearLayout bar;
+    private com.google.android.material.button.MaterialButton copyAllBtn, originalIcon;
+
+    /**
+     * Keeps the whole bar on the screen. It was laid out for a tablet; on a phone the last buttons were pushed off
+     * the edge. Where there is no room, words give way to icons one by one.
+     */
+    private void fitBar() {
+        int room = getResources().getDisplayMetrics().widthPixels - dp(16);
+        for (int tight = 0; tight <= 3; tight++) {
+            String src;
+            if (source != null) src = langName(source);
+            else if (detected != null) src = tight > 0 ? langName(detected) : getString(R.string.tl_auto_found, langName(detected));
+            else src = getString(R.string.tl_auto);
+            srcBtn.setText(src);
+            int side = dp(tight > 0 ? 8 : 12);
+            for (View b : new View[]{srcBtn, tgtBtn, original, copyAllBtn}) {
+                b.setPaddingRelative(side, b.getPaddingTop(), side, b.getPaddingBottom());
+                b.setMinimumWidth(dp(tight > 0 ? 40 : 48));
+                ((TextView) b).setMinWidth(0);
+            }
+            copyAllBtn.setText(tight > 0 ? "" : getString(R.string.tl_copy));
+            copyAllBtn.setIconPadding(tight > 0 ? 0 : dp(8));
+            String view = getString(showOriginal ? R.string.tl_translated : R.string.tl_original);
+            original.setText(view);
+            originalIcon.setContentDescription(view);
+            original.setVisibility(tight > 1 ? View.GONE : View.VISIBLE);
+            originalIcon.setVisibility(tight > 1 ? View.VISIBLE : View.GONE);
+            int most = tight > 2 ? Math.max(dp(56), (room - dp(18 + 9 + 12 + 3 * 48)) / 2) : Integer.MAX_VALUE;
+            srcBtn.setMaxWidth(most);
+            tgtBtn.setMaxWidth(most);
+            bar.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+            if (bar.getMeasuredWidth() <= room) break;
+        }
+        bar.requestLayout();
     }
 
     /** All languages that can be translated into, Arabic and English first, the rest by name. */
@@ -415,6 +455,8 @@ public class TranslateActivity extends Activity {
 
     // ---------- Step 1: read the text on the screen ----------
 
+    private int statusBar; // its height
+
     private void readText() {
         setStatus(getString(R.string.tl_reading), true);
         final Rect calc = CalculatorActivity.shownBounds;
@@ -428,6 +470,7 @@ public class TranslateActivity extends Activity {
                         Rect r = tb.getBoundingBox();
                         if (r == null || tb.getText().trim().isEmpty()) continue;
                         if (area != null && !Rect.intersects(area, r)) continue;
+                        if (r.centerY() < statusBar) continue; // the clock and the battery
                         if (calc != null && calc.contains(r.centerX(), r.centerY())) continue; // our own calculator
                         // An equation on a line of its own is not part of the text around it.
                         List<Text.Line> lines = tb.getLines(), group = new ArrayList<>();

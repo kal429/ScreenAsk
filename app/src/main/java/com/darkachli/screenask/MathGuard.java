@@ -65,6 +65,8 @@ final class MathGuard {
         StringBuilder sb = new StringBuilder();
         for (String w : text.trim().split("\\s+")) {
             if (!ADDRESS.matcher(strip(w)).matches()) w = w.replaceAll("([=÷≈≤≥→⇒])", " $1 ").replaceAll("(?<=\\w)\\+$", " +");
+            // "equation:[2]": a word with a footnote is still a word.
+            w = w.replaceAll("(\\p{L}{4,}|\\p{L}{3,}[.,;:])(\\[?\\d{1,3}\\])", "$1 $2");
             sb.append(w).append(' ');
         }
         return sb.toString().trim().split("\\s+");
@@ -116,6 +118,7 @@ final class MathGuard {
             else if (ADDRESS.matcher(s).matches()) kind[k] = SYMBOL;
             else if (NUM.matcher(s).matches()) kind[k] = NUMBER;
             else if (s.equals("x") && afterNumber && k + 1 < t.length && strip(t[k + 1]).matches("\\d.*")) kind[k] = OP;
+            else if (s.equals("I") && t[k].equals("I") && k + 1 < t.length && t[k + 1].matches("\\(\\p{Lu}.*")) kind[k] = SYMBOL; // "I (Current)"
             else if (UNIT_RATE.matcher(s).matches() || afterNumber && !s.equals("pm") && UNIT_ONLY.matcher(s).matches()) kind[k] = UNIT;
             else if (afterNumber && s.length() == 2 && likeSymbol(s)) kind[k] = UNIT; // a unit read wrongly
             else if (ORDINAL.matcher(s).matches()) kind[k] = WORD;
