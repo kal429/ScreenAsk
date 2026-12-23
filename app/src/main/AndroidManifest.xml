@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Only used to say that a new version is out. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Setup asks, with Android's own window, not to be stopped by battery saving: the tab would disappear. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <!-- The AI apps ScreenAsk opens (needed for package visibility on Android 11+). -->
     <queries>

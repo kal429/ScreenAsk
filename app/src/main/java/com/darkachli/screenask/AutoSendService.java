@@ -63,6 +63,7 @@ public class AutoSendService extends AccessibilityService {
         getAccessibilityButtonController().registerAccessibilityButtonCallback(buttonCallback);
         startHandle();
         UpdateCheck.schedule(this);
+        SetupActivity.serviceStarted(this);
     }
 
     @Override

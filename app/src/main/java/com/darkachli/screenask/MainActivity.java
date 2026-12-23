@@ -3,7 +3,6 @@ package com.darkachli.screenask;
 import android.app.Activity;
 import android.app.LocaleManager;
 import android.content.ActivityNotFoundException;
-import android.content.ComponentName;
 import android.content.Intent;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
@@ -104,7 +103,7 @@ public class MainActivity extends Activity {
         c.addView(a11yStatus, fullWidth(8));
         LinearLayout a11yButtons = new LinearLayout(this);
         a11yButtons.addView(Ui.button(this, Ui.TONAL, getString(R.string.btn_open_a11y),
-                v -> open(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))), Ui.wrap());
+                v -> open(SetupActivity.accessibilitySettings(this))), Ui.wrap());
         a11yButtons.addView(Ui.button(this, Ui.PLAIN, getString(R.string.btn_app_info), v -> open(new Intent(
                 Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null)))), Ui.wrap());
         c.addView(a11yButtons);
@@ -419,15 +418,7 @@ public class MainActivity extends Activity {
 
     /** The system page for ScreenAsk's shortcut (gesture, floating button or volume keys). */
     private void openShortcutSettings() {
-        // The page for one service needs a system permission, so open Accessibility settings,
-        // highlighting ScreenAsk where the device supports it.
-        Bundle args = new Bundle();
-        String key = new ComponentName(this, AutoSendService.class).flattenToString();
-        args.putString(":settings:fragment_args_key", key);
-        Intent i = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                .putExtra(":settings:fragment_args_key", key)
-                .putExtra(":settings:show_fragment_args", args);
-        open(i);
+        open(SetupActivity.accessibilitySettings(this));
     }
 
     private boolean open(Intent i) {

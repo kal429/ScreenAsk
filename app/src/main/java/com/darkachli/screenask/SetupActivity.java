@@ -47,7 +47,7 @@ import java.util.Locale;
  * First-run setup, step by step:
  * 1 welcome and language, 2 which AI apps, 3 how the AI opens, 4 sending (auto-send, same chat, Claude),
  * 5 where the "Ask AI" tab sits, 6 translation, 7 accessibility (with the prominent disclosure Google Play
- * requires before asking for it), 8 battery and how to use it.
+ * requires before asking for it), 8 notifications and battery (Android's own "Allow" windows) and how to use it.
  * Every choice is saved as soon as it is made, and can be changed later in the settings.
  */
 public class SetupActivity extends Activity {
@@ -60,7 +60,12 @@ public class SetupActivity extends Activity {
     private MaterialButton back, next;
     private LinearProgressIndicator progress;
     private Ui.Options aiList;
-    private Ui.Status a11yStatus, batteryStatus, packStatus;
+    private Ui.Status a11yStatus, notifyStatus, batteryStatus, packStatus;
+    private MaterialButton notifyButton, batteryButton;
+    /** The "Allow" windows of the last step come up by themselves once; after that there are buttons for them. */
+    private boolean asked;
+    /** True while the user is in the accessibility settings, sent there by this setup. */
+    private static volatile boolean awaitingService;
     private TextInputEditText projectName;
     private Translator packTranslator;
 
@@ -68,7 +73,10 @@ public class SetupActivity extends Activity {
     protected void onCreate(Bundle state) {
         Ui.prepare(this);
         super.onCreate(state);
-        if (state != null) step = state.getInt("step", 0);
+        if (state != null) {
+            step = state.getInt("step", 0);
+            asked = state.getBoolean("asked");
+        }
 
         LinearLayout root = Ui.column(this);
         root.setPadding(Ui.dp(this, 24), Ui.dp(this, 16), Ui.dp(this, 24), Ui.dp(this, 12));
@@ -115,13 +123,15 @@ public class SetupActivity extends Activity {
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         out.putInt("step", step);
+        out.putBoolean("asked", asked);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        awaitingService = false;
         if (a11yStatus != null) updateA11yStatus();
-        if (batteryStatus != null) updateBatteryStatus();
+        if (batteryStatus != null) updatePermissions();
     }
 
     @Override
@@ -145,7 +155,8 @@ public class SetupActivity extends Activity {
     private void show() {
         content.removeAllViews();
         aiList = null;
-        a11yStatus = batteryStatus = packStatus = null;
+        a11yStatus = notifyStatus = batteryStatus = packStatus = null;
+        notifyButton = batteryButton = null;
         projectName = null;
         progress.setProgressCompat(step + 1, true);
         progress.setContentDescription(getString(R.string.setup_step, step + 1, STEPS));
@@ -475,11 +486,35 @@ public class SetupActivity extends Activity {
         slp.bottomMargin = Ui.dp(this, 12);
         content.addView(a11yStatus, slp);
         add(Ui.button(this, Ui.FILLED, getString(R.string.setup_a11y_agree),
-                v -> open(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))));
+                v -> {
+                    awaitingService = true;
+                    open(accessibilitySettings(this));
+                }));
         add(Ui.section(this, getString(R.string.setup_a11y_greyed)));
         add(Ui.note(this, getString(R.string.setup_a11y_restricted)));
         add(Ui.button(this, Ui.OUTLINED, getString(R.string.btn_app_info), v -> openAppInfo()));
         updateA11yStatus();
+    }
+
+    /**
+     * The accessibility settings, pointing at ScreenAsk where the device supports it. Android keeps the page of
+     * a single service, and turning a service on, for the user and the system: no app may ask with a window.
+     */
+    static Intent accessibilitySettings(Context c) {
+        String key = new ComponentName(c, AutoSendService.class).flattenToString();
+        Bundle args = new Bundle();
+        args.putString(":settings:fragment_args_key", key);
+        return new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                .putExtra(":settings:fragment_args_key", key)
+                .putExtra(":settings:show_fragment_args", args);
+    }
+
+    /** Called when the accessibility service starts: brings the user straight back from the settings. */
+    static void serviceStarted(Context c) {
+        if (!awaitingService) return;
+        awaitingService = false;
+        c.startActivity(new Intent(c, SetupActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
     }
 
     private void open(Intent i) {
@@ -507,7 +542,7 @@ public class SetupActivity extends Activity {
                 || all.contains(cn.flattenToShortString().toLowerCase(Locale.ROOT));
     }
 
-    // Step 8: how to use it, and battery
+    // Step 8: notifications, battery, and how to use it
     private void showDone() {
         add(Ui.headline(this, getString(R.string.setup_done_title)));
         int where = Store.handlePos(this) == QuickHandle.POS_LEFT ? R.string.setup_done_left
@@ -519,22 +554,81 @@ public class SetupActivity extends Activity {
         Ui.howRow(content, R.drawable.ic_touch_app, getString(R.string.setup_how_tap_t), getString(R.string.setup_how_tap_d));
         add(Ui.note(this, getString(R.string.setup_done_later)));
 
-        add(Ui.section(this, getString(R.string.setup_battery_title)));
-        add(Ui.note(this, getString(R.string.setup_battery_body)));
         batteryStatus = new Ui.Status(this);
+        batteryButton = Ui.button(this, Ui.TONAL, getString(R.string.setup_allow), v -> askBattery());
+        permission(R.string.setup_battery_title, R.string.setup_battery_body, batteryStatus, batteryButton);
+        if (Build.VERSION.SDK_INT >= 33) {
+            notifyStatus = new Ui.Status(this);
+            notifyButton = Ui.button(this, Ui.TONAL, getString(R.string.setup_allow), v -> askNotifications());
+            permission(R.string.setup_notify_title, R.string.setup_notify_body, notifyStatus, notifyButton);
+        }
+        updatePermissions();
+
+        if (asked) return;
+        asked = true;
+        if (UpdateCheck.canNotify(this)) askBattery();
+        else askNotifications(); // the battery window follows the answer
+    }
+
+    /** One permission: what it is for, whether it is allowed, and the button that asks for it. */
+    private void permission(int title, int body, Ui.Status status, MaterialButton button) {
+        add(Ui.section(this, getString(title)));
+        add(Ui.note(this, getString(body)));
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
         slp.topMargin = Ui.dp(this, 4);
         slp.bottomMargin = Ui.dp(this, 12);
-        content.addView(batteryStatus, slp);
-        add(Ui.button(this, Ui.OUTLINED, getString(R.string.btn_app_info), v -> openAppInfo()));
-        updateBatteryStatus();
+        content.addView(status, slp);
+        add(button);
     }
 
-    private void updateBatteryStatus() {
+    private boolean batteryFree() {
         PowerManager pm = getSystemService(PowerManager.class);
-        boolean free = pm != null && pm.isIgnoringBatteryOptimizations(getPackageName());
+        return pm != null && pm.isIgnoringBatteryOptimizations(getPackageName());
+    }
+
+    private void updatePermissions() {
+        boolean free = batteryFree();
         batteryStatus.set(free, getString(free ? R.string.setup_battery_ok : R.string.setup_battery_no));
+        batteryButton.setVisibility(free ? View.GONE : View.VISIBLE);
+        if (notifyStatus == null) return;
+        boolean notify = UpdateCheck.canNotify(this);
+        notifyStatus.set(notify, getString(notify ? R.string.setup_notify_ok : R.string.setup_notify_no));
+        notifyButton.setVisibility(notify ? View.GONE : View.VISIBLE);
+    }
+
+    /** Android's own window: "Let app always run in background?" */
+    private void askBattery() {
+        if (batteryFree()) return;
+        try {
+            startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    Uri.fromParts("package", getPackageName(), null)));
+        } catch (RuntimeException e) {
+            openAppInfo(); // a device without that window
+        }
+    }
+
+    private void askNotifications() {
+        if (Build.VERSION.SDK_INT < 33) return;
+        String p = android.Manifest.permission.POST_NOTIFICATIONS;
+        if (Store.askedNotifications(this) && !shouldShowRequestPermissionRationale(p)) {
+            // Refused for good: Android no longer shows its window, only the settings can allow it.
+            open(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
+            return;
+        }
+        requestPermissions(new String[]{p}, 1);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(code, permissions, results);
+        if (results.length == 0) return; // interrupted, not answered
+        boolean first = !Store.askedNotifications(this);
+        Store.setAskedNotifications(this);
+        if (batteryStatus == null) return;
+        updatePermissions();
+        if (first) askBattery();
     }
 
     private void onNext() {

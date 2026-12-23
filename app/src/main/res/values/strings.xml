@@ -102,7 +102,7 @@
     <string name="setup_mode_split">Split screen</string>
     <string name="setup_mode_split_desc">Your app on one half, the AI on the other.</string>
     <string name="setup_a11y_title">Permission: Accessibility</string>
-    <string name="setup_a11y_disclosure">ScreenAsk uses Android\'s Accessibility service (AccessibilityService API) to work. Please read how:\n\n• It takes a screenshot of your screen only when you use a ScreenAsk shortcut (the handle, gesture, floating button or tile).\n• It shows its handle and buttons over other apps.\n• In Claude, Gemini and ChatGPT only, and only for a few seconds after you send, it reads the screen to paste your image, type your message and press Send for you.\n\nScreenAsk does not collect, store or share any data. Your screenshot goes only to the AI app you choose; a temporary copy on your device is deleted within an hour. ScreenAsk has no servers. On-screen translation reads and translates the text on your device; it downloads its language pack from Google the first time.\n\nTap “Agree and turn on”, then turn on ScreenAsk in the list.</string>
+    <string name="setup_a11y_disclosure">ScreenAsk uses Android\'s Accessibility service (AccessibilityService API) to work. Please read how:\n\n• It takes a screenshot of your screen only when you use a ScreenAsk shortcut (the handle, gesture, floating button or tile).\n• It shows its handle and buttons over other apps.\n• In Claude, Gemini and ChatGPT only, and only for a few seconds after you send, it reads the screen to paste your image, type your message and press Send for you.\n\nScreenAsk does not collect, store or share any data. Your screenshot goes only to the AI app you choose; a temporary copy on your device is deleted within an hour. ScreenAsk has no servers. On-screen translation reads and translates the text on your device; it downloads its language pack from Google the first time.\n\nTap “Agree and turn on”, open “Installed apps” (or “Downloaded apps”), then ScreenAsk, and turn it on. You are then brought back here.</string>
     <string name="setup_a11y_agree">Agree and turn on</string>
     <string name="setup_a11y_restricted">Apps installed outside the Play Store need one more step: open App info, tap the menu at the top, choose “Allow restricted settings”, then turn ScreenAsk on again.</string>
     <string name="setup_a11y_on">ScreenAsk is on</string>
@@ -158,7 +158,7 @@
     <string name="setup_done_right">on the right edge</string>
     <string name="setup_done_bottom">at the bottom of the screen</string>
     <string name="setup_battery_title">Keep it running</string>
-    <string name="setup_battery_body">Some phones (such as Samsung) put apps to sleep to save battery, and the tab disappears. To prevent this: open App info, tap Battery, and choose Unrestricted.</string>
+    <string name="setup_battery_body">Some devices (such as Samsung) put apps to sleep to save battery, and the tab disappears. Allow ScreenAsk to run in the background to prevent this.</string>
     <string name="setup_battery_ok">Battery saving will not stop it</string>
     <string name="setup_battery_no">Battery saving may stop it</string>
     <string name="ui_selected">Selected</string>
@@ -188,4 +188,9 @@
     <string name="update_title">A new version of ScreenAsk is out</string>
     <string name="update_text">Version %1$s is ready. Tap to download it.</string>
     <string name="update_download">Download version %1$s</string>
+    <string name="setup_allow">Allow</string>
+    <string name="setup_notify_title">New versions</string>
+    <string name="setup_notify_body">ScreenAsk sends a notification only when a new version is out.</string>
+    <string name="setup_notify_ok">Notifications are allowed</string>
+    <string name="setup_notify_no">Notifications are off</string>
 </resources>
