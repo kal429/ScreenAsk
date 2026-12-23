@@ -4,7 +4,8 @@
 
     <string name="how_title">How to use</string>
 
-    <string name="step_shortcut">How to open ScreenAsk: tap the button below, then Installed apps › ScreenAsk › “ScreenAsk shortcut”, and choose “Swipe up with 2 fingers” (gesture navigation), the floating button, or holding both volume keys. You can also add the ScreenAsk tile to Quick Settings.</string>
+    <string name="old_button">ScreenAsk no longer uses the grey floating button or Android’s accessibility shortcut, and tapping it can switch ScreenAsk off. To remove it, tap “Open accessibility”, choose ScreenAsk, and turn off “ScreenAsk shortcut”.</string>
+    <string name="step_shortcut">You can also add the ScreenAsk tile to Quick Settings: swipe down from the top of the screen, edit the buttons there, and drag in ScreenAsk.</string>
     <string name="btn_open_a11y">Open accessibility</string>
     <string name="btn_app_info">App info</string>
 
@@ -39,7 +40,7 @@
     <string name="t_capture_failed">The screenshot failed (code %1$d). Try again.</string>
 
     <string name="a11y_label">ScreenAsk</string>
-    <string name="a11y_desc">Adds a button that takes a screenshot and sends it to Claude, Gemini or ChatGPT. With auto-send on, it also pastes the image and presses Send in those three apps, only for a few seconds after each send.</string>
+    <string name="a11y_desc">Adds a tab that takes a screenshot and sends it to Claude, Gemini or ChatGPT. With auto-send on, it also pastes the image and presses Send in those three apps, only for a few seconds after each send.</string>
 
     <string name="chat_always_new">Every send starts a new chat</string>
     <string name="chat_use_open">Use the open chat</string>
@@ -62,7 +63,6 @@
     <string name="diag_clear">Clear</string>
     <string name="t_autosend_failed">Auto-send could not finish in %1$s. See Settings › Auto-send check.</string>
 
-    <string name="btn_open_shortcut">Choose how to open</string>
     <string name="handle_title">“Ask AI” tab</string>
     <string name="handle_on">Show the tab</string>
     <string name="handle_bottom">Bottom of the screen</string>
@@ -102,7 +102,7 @@
     <string name="setup_mode_split">Split screen</string>
     <string name="setup_mode_split_desc">Your app on one half, the AI on the other.</string>
     <string name="setup_a11y_title">Permission: Accessibility</string>
-    <string name="setup_a11y_disclosure">ScreenAsk uses Android\'s Accessibility service (AccessibilityService API) to work. Please read how:\n\n• It takes a screenshot of your screen only when you use a ScreenAsk shortcut (the handle, gesture, floating button or tile).\n• It shows its handle and buttons over other apps.\n• In Claude, Gemini and ChatGPT only, and only for a few seconds after you send, it reads the screen to put your image into the message box and, if you choose so, press Send for you. For a translation by the AI app it also types the request.\n\nScreenAsk does not collect, store or share any data. Your screenshot goes only to the AI app you choose; a temporary copy on your device is deleted within an hour. ScreenAsk has no servers. On-screen translation reads and translates the text on your device; it downloads its language pack from Google the first time.\n\nTap “Agree and turn on”, open “Installed apps” (or “Downloaded apps” or “Downloaded services”), then ScreenAsk, and turn it on. You are then brought back here.</string>
+    <string name="setup_a11y_disclosure">ScreenAsk uses Android\'s Accessibility service (AccessibilityService API) to work. Please read how:\n\n• It takes a screenshot of your screen only when you use a ScreenAsk shortcut (the tab or the tile).\n• It shows its handle and buttons over other apps.\n• In Claude, Gemini and ChatGPT only, and only for a few seconds after you send, it reads the screen to put your image into the message box and, if you choose so, press Send for you. For a translation by the AI app it also types the request.\n\nScreenAsk does not collect, store or share any data. Your screenshot goes only to the AI app you choose; a temporary copy on your device is deleted within an hour. ScreenAsk has no servers. On-screen translation reads and translates the text on your device; it downloads its language pack from Google the first time.\n\nTap “Agree and turn on”, open “Installed apps” (or “Downloaded apps” or “Downloaded services”), then ScreenAsk, and turn it on. You are then brought back here.</string>
     <string name="setup_a11y_agree">Agree and turn on</string>
     <string name="setup_a11y_restricted">Apps installed outside the Play Store need one more step: open App info, tap the menu at the top, choose “Allow restricted settings”, then turn ScreenAsk on again.</string>
     <string name="setup_a11y_on">ScreenAsk is on</string>
@@ -172,7 +172,7 @@
     <string name="setup_how_tr_d_calc">Drag from the tab to Translate. The text is translated in place. Drag to Calc for the calculator.</string>
     <string name="setup_how_tap_t">Send part of the screen</string>
     <string name="setup_how_tap_d">Tap the tab, draw a box around what matters, and pick an app.</string>
-    <string name="other_ways_title">Other ways to open</string>
+    <string name="other_ways_title">Another way to open</string>
     <string name="about_title">About</string>
     <string name="ai_apps_title">AI apps</string>
     <string name="ai_apps_desc">The apps you choose appear when you drag from the tab.</string>

@@ -71,6 +71,25 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         if (a11yStatus != null) refresh();
+        if (oldButton != null) oldButton.setVisibility(hasOldButton(this) ? View.VISIBLE : View.GONE);
+    }
+
+    private View oldButton;
+
+    /**
+     * Earlier versions came with Android's floating accessibility button. Android keeps it after the update, where a
+     * tap on it switches the service off, and only the user can remove it.
+     */
+    static boolean hasOldButton(android.content.Context c) {
+        for (String key : new String[]{"accessibility_button_targets", "accessibility_shortcut_target_service",
+                "accessibility_gesture_targets"}) {
+            try {
+                String on = Settings.Secure.getString(c.getContentResolver(), key);
+                if (on != null && on.contains(c.getPackageName() + "/")) return true;
+            } catch (RuntimeException ignored) { // not readable on this device
+            }
+        }
+        return false;
     }
 
     @Override
@@ -109,6 +128,8 @@ public class MainActivity extends Activity {
         a11yButtons.addView(Ui.button(this, Ui.PLAIN, getString(R.string.btn_app_info), v -> open(new Intent(
                 Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null)))), Ui.wrap());
         c.addView(a11yButtons);
+        oldButton = Ui.note(this, getString(R.string.old_button));
+        c.addView(oldButton, fullWidth(8));
 
         // How to use
         c.addView(Ui.section(this, getString(R.string.how_title)));
@@ -238,10 +259,9 @@ public class MainActivity extends Activity {
         trAiHolder = Ui.column(this);
         c.addView(trAiHolder, topGap(12));
 
-        // Other ways to open ScreenAsk
+        // The other way to open ScreenAsk: the Quick Settings tile
         c.addView(Ui.section(this, getString(R.string.other_ways_title)));
         c.addView(Ui.note(this, getString(R.string.step_shortcut)));
-        c.addView(Ui.button(this, Ui.OUTLINED, getString(R.string.btn_open_shortcut), v -> openShortcutSettings()));
 
         // The app's language
         if (Build.VERSION.SDK_INT >= 33) {
@@ -422,11 +442,6 @@ public class MainActivity extends Activity {
             lp.bottomMargin = dp(8);
             chats.addView(card, lp);
         }
-    }
-
-    /** The system page for ScreenAsk's shortcut (gesture, floating button or volume keys). */
-    private void openShortcutSettings() {
-        open(SetupActivity.accessibilitySettings(this));
     }
 
     private boolean open(Intent i) {

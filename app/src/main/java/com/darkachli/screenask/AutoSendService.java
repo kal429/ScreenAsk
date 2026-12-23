@@ -1,6 +1,5 @@
 package com.darkachli.screenask;
 
-import android.accessibilityservice.AccessibilityButtonController;
 import android.accessibilityservice.AccessibilityService;
 import android.content.Intent;
 import android.graphics.Bitmap;
@@ -25,8 +24,8 @@ import java.util.Locale;
 
 /**
  * Accessibility service with two jobs:
- * 1. Trigger: the floating accessibility button (or accessibility shortcut) takes a
- *    screenshot and shows ScreenAsk on top of the current screen.
+ * 1. Trigger: the "Ask AI" tab (or the Quick Settings tile) takes a screenshot and
+ *    shows ScreenAsk on top of the current screen.
  * 2. Auto-send: right after a send, pastes the image and presses Send in the AI app.
  *    It does nothing unless a send is pending, and a pending send expires in seconds.
  */
@@ -43,14 +42,6 @@ public class AutoSendService extends AccessibilityService {
     private final Runnable step = this::attempt;
 
 
-    private final AccessibilityButtonController.AccessibilityButtonCallback buttonCallback =
-            new AccessibilityButtonController.AccessibilityButtonCallback() {
-                @Override
-                public void onClicked(AccessibilityButtonController controller) {
-                    capture();
-                }
-            };
-
     static boolean isRunning() {
         return running;
     }
@@ -60,7 +51,6 @@ public class AutoSendService extends AccessibilityService {
         running = true;
         instance = this;
         getSoftKeyboardController().setShowMode(SHOW_MODE_AUTO); // never start with the keyboard blocked
-        getAccessibilityButtonController().registerAccessibilityButtonCallback(buttonCallback);
         startHandle();
         UpdateCheck.schedule(this);
         SetupActivity.serviceStarted(this);
@@ -70,7 +60,6 @@ public class AutoSendService extends AccessibilityService {
     public boolean onUnbind(Intent intent) {
         running = false;
         instance = null;
-        getAccessibilityButtonController().unregisterAccessibilityButtonCallback(buttonCallback);
         stopHandle();
         return super.onUnbind(intent);
     }

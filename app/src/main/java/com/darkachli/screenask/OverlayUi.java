@@ -23,7 +23,7 @@ import java.io.File;
 /**
  * The screen shown after a trigger: the screenshot (draw a circle to crop),
  * one button per AI app, and a "new chat" option.
- * The full-screen ScreenAsk screen (box selection), opened from the tab, the floating button or the tile.
+ * The full-screen ScreenAsk screen (box selection), opened from the tab or the tile.
  */
 final class OverlayUi {
 
