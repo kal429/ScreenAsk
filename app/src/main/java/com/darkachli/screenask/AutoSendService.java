@@ -249,6 +249,8 @@ public class AutoSendService extends AccessibilityService {
     /** Takes a screenshot without ScreenAsk's own handle in it. */
     private void takeShot(java.util.function.Consumer<Bitmap> done) {
         appsOnScreen = findApps();
+        // The regular check below would bring the tab back just before the picture is taken.
+        handler.removeCallbacks(keyboardWatch);
         if (quick != null) quick.setVisible(false);
         handler.postDelayed(() -> takeScreenshot(Display.DEFAULT_DISPLAY, getMainExecutor(), new TakeScreenshotCallback() {
             @Override
@@ -257,16 +259,23 @@ public class AutoSendService extends AccessibilityService {
                 Bitmap hw = Bitmap.wrapHardwareBuffer(buffer, result.getColorSpace());
                 Bitmap bmp = hw == null ? null : hw.copy(Bitmap.Config.ARGB_8888, false);
                 buffer.close();
-                if (quick != null) quick.setVisible(true);
+                shotDone();
                 if (bmp != null) done.accept(bmp);
             }
 
             @Override
             public void onFailure(int errorCode) {
-                if (quick != null) quick.setVisible(true);
+                shotDone();
                 Toast.makeText(AutoSendService.this, getString(R.string.t_capture_failed, errorCode), Toast.LENGTH_LONG).show();
             }
         }), quick != null ? 120 : 0);
+    }
+
+    private void shotDone() {
+        if (quick == null) return;
+        quick.setVisible(true);
+        handler.removeCallbacks(keyboardWatch);
+        handler.postDelayed(keyboardWatch, 800);
     }
 
     // ---------- Quick handle ----------
