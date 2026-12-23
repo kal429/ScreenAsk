@@ -28,6 +28,7 @@ final class MathView extends View {
     private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint dotted = new Paint(Paint.ANTI_ALIAS_FLAG);
     private boolean caretOn = true;
+    private boolean insertCaret; // after INS: ▶ instead of the line
 
     // Found while drawing.
     private float caretX, caretTop, caretBottom;
@@ -40,10 +41,11 @@ final class MathView extends View {
     private float hitX, hitY, hitBest;
     private int hitIndex;
 
-    MathView(Context c, float sizeSp, boolean alignEnd) {
+    /** sizePx: the height of the text when there is room for it. */
+    MathView(Context c, float sizePx, boolean alignEnd) {
         super(c);
         this.alignEnd = alignEnd;
-        this.baseSize = sizeSp * c.getResources().getDisplayMetrics().scaledDensity;
+        this.baseSize = sizePx;
         paint.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
         line.setStyle(Paint.Style.STROKE);
         dotted.setStyle(Paint.Style.STROKE);
@@ -55,6 +57,11 @@ final class MathView extends View {
         paint.setColor(color);
         line.setColor(color);
         dotted.setColor(color);
+        invalidate();
+    }
+
+    void setInsertCaret(boolean on) {
+        insertCaret = on;
         invalidate();
     }
 
@@ -121,7 +128,17 @@ final class MathView extends View {
         lastY = y;
         if (caret >= 0 && caretFound && caretOn) {
             line.setStrokeWidth(Math.max(2f, baseSize * 0.08f));
-            c.drawLine(caretX, caretTop, caretX, caretBottom, line);
+            if (insertCaret) {
+                float mid = (caretTop + caretBottom) / 2, r = (caretBottom - caretTop) * 0.22f;
+                Path p = new Path();
+                p.moveTo(caretX, mid - r);
+                p.lineTo(caretX + r * 1.4f, mid);
+                p.lineTo(caretX, mid + r);
+                p.close();
+                c.drawPath(p, paint);
+            } else {
+                c.drawLine(caretX, caretTop, caretX, caretBottom, line);
+            }
         }
     }
 
@@ -159,13 +176,16 @@ final class MathView extends View {
                     float sz = size;
                     if (ch == FRAC) sz = sub;
                     else if (ch == MIXED) sz = j == 0 ? size : sub;
-                    else if (ch == POW || (ch == ROOT && j == 0) || (ch == LOGB && j == 0)) sz = sub;
+                    else if (ch == POW || (ch == POWB && j == 1) || (ch == ROOT && j == 0) || (ch == LOGB && j == 0)) sz = sub;
                     else if ((ch == INTEG || ch == SUM) && j > 0) sz = sub;
                     else if (ch == DIFF && j == 1) sz = sub;
                     slot[j] = parse(s, b[j], end, Math.max(sz, baseSize * 0.4f));
                 }
                 row.add(new Template(ch, k, slot, size));
                 k = b[n] + 1;
+            } else if (ch == EXP10 || ch == TIMES && s.startsWith("×10" + POW, k)) {
+                row.add(new TimesTen(k, size));
+                k += ch == EXP10 ? 1 : 3;
             } else {
                 row.add(new Glyph(k, display(ch), size));
                 k++;
@@ -332,6 +352,37 @@ final class MathView extends View {
         }
     }
 
+    /** ×10 as the real display writes it for the ×10ˣ key: a narrow, smaller 10. */
+    private final class TimesTen extends Box {
+        private float cross;
+
+        TimesTen(int at, float size) {
+            super(at, size);
+        }
+
+        @Override
+        void measure(float prevAsc) {
+            paint.setTextSize(size * 0.8f);
+            cross = paint.measureText("×");
+            paint.setTextSize(size * 0.72f);
+            paint.setTextScaleX(0.78f);
+            w = cross + paint.measureText("10") + size * 0.06f;
+            paint.setTextScaleX(1);
+            asc = size * 0.72f;
+            desc = size * 0.2f;
+        }
+
+        @Override
+        void draw(Canvas c, float x, float y) {
+            paint.setTextSize(size * 0.8f);
+            c.drawText("×", x, y, paint);
+            paint.setTextSize(size * 0.72f);
+            paint.setTextScaleX(0.78f);
+            c.drawText("10", x + cross, y, paint);
+            paint.setTextScaleX(1);
+        }
+    }
+
     private final class Template extends Box {
         final char kind;
         final Row[] slot;
@@ -376,6 +427,14 @@ final class MathView extends View {
                     w = e.w + size * 0.04f;
                     asc = raise + e.asc;
                     desc = Math.max(0, e.desc - raise);
+                    break;
+                }
+                case POWB: {
+                    Row b = slot[0], e = slot[1];
+                    raise = Math.max(size * 0.45f, b.asc - e.asc * 0.45f);
+                    w = b.w + e.w + size * 0.06f;
+                    asc = Math.max(b.asc, raise + e.asc);
+                    desc = Math.max(b.desc, e.desc - raise);
                     break;
                 }
                 case SQRT: {
@@ -484,6 +543,10 @@ final class MathView extends View {
                 }
                 case POW:
                     put(c, slot[0], x + size * 0.02f, y - raise);
+                    break;
+                case POWB:
+                    put(c, slot[0], x, y);
+                    put(c, slot[1], x + slot[0].w + size * 0.04f, y - raise);
                     break;
                 case SQRT:
                     radical(c, x, y, slot[0]);

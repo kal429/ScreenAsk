@@ -44,6 +44,7 @@ public class MainActivity extends Activity {
     private TextInputLayout projectField;
     private TextView diag;
     private LinearLayout chats;
+    private MaterialButton update;
     private boolean refreshing;
 
     @Override
@@ -57,6 +58,12 @@ public class MainActivity extends Activity {
         }
         setContentView(buildUi());
         Ui.styleWindow(this);
+        UpdateCheck.schedule(this);
+        // Only used to say that a new version is out.
+        if (Build.VERSION.SDK_INT >= 33 && !UpdateCheck.canNotify(this) && !Store.askedNotifications(this)) {
+            Store.setAskedNotifications(this);
+            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 1);
+        }
     }
 
     @Override
@@ -260,6 +267,8 @@ public class MainActivity extends Activity {
             return true;
         });
         c.addView(version);
+        update = Ui.button(this, Ui.FILLED, "", v -> open(UpdateCheck.download(this)));
+        c.addView(update);
         c.addView(Ui.button(this, Ui.OUTLINED, getString(R.string.setup_again),
                 v -> startActivity(new Intent(this, SetupActivity.class))));
 
@@ -304,6 +313,8 @@ public class MainActivity extends Activity {
         refreshing = true;
         boolean on = SetupActivity.isAccessibilityOn(this);
         a11yStatus.set(on, getString(on ? R.string.setup_a11y_on : R.string.setup_a11y_off));
+        update.setVisibility(UpdateCheck.available(this) ? View.VISIBLE : View.GONE);
+        update.setText(getString(R.string.update_download, "1.0." + Store.updateCode(this)));
         handleSwitch.setChecked(Store.handleEnabled(this));
         handleList.value(Store.handlePos(this));
         autoSwitch.setChecked(Store.autoSend(this));

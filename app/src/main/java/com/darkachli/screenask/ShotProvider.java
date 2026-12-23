@@ -15,7 +15,7 @@ import java.io.FileNotFoundException;
 /** Shares saved screenshots with the AI apps (read only). */
 public class ShotProvider extends ContentProvider {
 
-    public static final String AUTHORITY = "com.darkachli.screenask.shots";
+    public static final String AUTHORITY = BuildConfig.APPLICATION_ID + ".shots";
 
     public static File dir(Context c) {
         File d = new File(c.getCacheDir(), "shots");

@@ -81,9 +81,8 @@
     <string name="tr_ai">الذكاء الاصطناعي المستخدم للترجمة</string>
     <string name="tr_lang">الترجمة إلى</string>
     <string name="calc_open">فتح الحاسبة</string>
-    <string name="calc_coef_hint_poly">أدخل المعاملات. يقبل كل حقل تعبيرًا مثل 1/2 أو √2.</string>
-    <string name="calc_coef_hint_lin">سطر لكل معادلة. يقبل كل حقل تعبيرًا مثل 1/2 أو -3.</string>
-    <string name="calc_no_single">لا يوجد حل وحيد</string>
+    <string name="calc_bigger">تكبير الحاسبة</string>
+    <string name="calc_smaller">تصغير الحاسبة</string>
     <string name="setup_again">إعادة الإعداد</string>
     <string name="setup_back">رجوع</string>
     <string name="setup_next">التالي</string>
@@ -110,7 +109,6 @@
     <string name="setup_a11y_off">ScreenAsk متوقف. اللسان والإرسال التلقائي يحتاجان إليه.</string>
     <string name="setup_done_title">أصبحت جاهزًا</string>
     <string name="setup_done_body">لسان «Ask AI» %1$s.</string>
-    <string name="calc_ins">وضع الإدراج يعمل دائمًا: حرّك المؤشر بالسهمين ◀ ▶ ثم اكتب.</string>
     <string name="tr_mode">طريقة الترجمة</string>
     <string name="tr_mode_device">على الشاشة في مكان النص (سريعة، على الجهاز)</string>
     <string name="tr_mode_ai">الإرسال إلى تطبيق الذكاء الاصطناعي أدناه (يفهم أي لغة وخط اليد)</string>
@@ -180,11 +178,13 @@
     <string name="about_desc">يرسل ScreenAsk ما على شاشتك إلى تطبيق الذكاء الاصطناعي الذي تختاره، ويترجمه في مكانه.</string>
     <string name="about_version">الإصدار %1$s</string>
     <string name="tl_close">إغلاق</string>
-    <string name="calc_solve_start">قيمة البداية</string>
-    <string name="calc_add_row">إضافة سطر</string>
     <string name="calc_on">الآلة الحاسبة</string>
     <string name="calc_on_desc">آلة حاسبة علمية في لسان «Ask AI» وفي قائمة ملء الشاشة.</string>
     <string name="handle_hide">إخفاء</string>
     <string name="handle_move_hint">حرّكه على طول الحافة، أو أفلته على «إخفاء»</string>
     <string name="handle_tips">اضغط مطوّلًا على اللسان لتحريكه على طول الحافة. اضغط عليه مرتين لإخفائه: يبقى خط رفيع، اضغط عليه ليعود اللسان. ويختفي أيضًا وحده أثناء مشاهدة فيديو أو لعبة بملء الشاشة.</string>
+    <string name="update_channel">الإصدارات الجديدة</string>
+    <string name="update_title">يتوفر إصدار جديد من ScreenAsk</string>
+    <string name="update_text">الإصدار %1$s جاهز. اضغط لتنزيله.</string>
+    <string name="update_download">تنزيل الإصدار %1$s</string>
 </resources>

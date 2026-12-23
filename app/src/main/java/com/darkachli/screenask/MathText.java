@@ -23,11 +23,12 @@ final class MathText {
     static final char SUM = '';    // f(X), from, to
     static final char ABS = '';    // value
     static final char MAT = '';    // results only: MAT, rows, cols, then rows×cols slots
+    static final char POWB = '\ue00b';   // base, exponent: a power typed on an empty line
     static final char SEP = '';
     static final char END = '';
 
     static boolean isOpen(char c) {
-        return c >= FRAC && c <= MAT;
+        return c >= FRAC && c <= POWB;
     }
 
     static boolean isMarker(char c) {
@@ -40,6 +41,7 @@ final class MathText {
             case ROOT:
             case LOGB:
             case DIFF:
+            case POWB:
                 return 2;
             case MIXED:
             case INTEG:
@@ -65,6 +67,11 @@ final class MathText {
             DIST_P = '', DIST_Q = '', DIST_R = '', ABS_F = '', SQRT_F = '',
             CBRT = '', INTEG_F = '', DIFF_F = '', SUM_F = '', LOGB_F = '',
             MIX_F = '', ROOT_OP = '';
+
+    static final char RND = '\ue123', POW_F = '\ue124';
+
+    /** Line input: ⌟ between numerator and denominator; the endings →A, M+ and M− of a stored calculation. */
+    static final char FRAC_OP = '⌟', STORE = '→', M_PLUS = '\ue151', M_MINUS = '\ue152';
 
     // ---------- One-character keys without a bracket ----------
     static final char ANS = '', RAN = '', IMAG = '', ANGLE = '', TO_POLAR = '',
@@ -127,6 +134,14 @@ final class MathText {
             case ABS_F: return "Abs(";
             case SQRT_F: return "√(";
             case CBRT: return "∛(";
+            case INTEG_F: return "∫(";
+            case DIFF_F: return "d/dx(";
+            case SUM_F: return "Σ(";
+            case ROOT_OP: return "ˣ√(";
+            case RND: return "Rnd(";
+            case POW_F: return "^(";
+            case M_PLUS: return "M+";
+            case M_MINUS: return "M−";
             case ANS: return "Ans";
             case RAN: return "Ran#";
             case IMAG: return "i";
@@ -229,64 +244,94 @@ final class MathText {
 
     /** Rewrites templates as one-line function calls the engine reads, e.g. FRAC 1 SEP 2 END → ((1)÷(2)). */
     static String linear(CharSequence s) {
-        StringBuilder out = new StringBuilder();
-        linear(s, 0, s.length(), out);
-        return out.toString();
+        return linearise(s).text;
     }
 
-    private static void linear(CharSequence s, int from, int to, StringBuilder out) {
+    /** The one-line form, and for each of its characters the place in the input it came from. */
+    static final class Linear {
+        final String text;
+        final int[] from;
+
+        Linear(String text, int[] from) {
+            this.text = text;
+            this.from = from;
+        }
+
+        /** Where in the input position {@code k} of the one-line form is. */
+        int source(int k) {
+            return from[Math.max(0, Math.min(k, from.length - 1))];
+        }
+    }
+
+    /** An error with the place in the input where it happened, for the ◄ ► "Goto" of the error screen. */
+    static final class ErrorAt extends IllegalArgumentException {
+        final int pos;
+
+        ErrorAt(String message, int pos) {
+            super(message);
+            this.pos = pos;
+        }
+    }
+
+    static Linear linearise(CharSequence s) {
+        Out out = new Out();
+        linear(s, 0, s.length(), out);
+        int[] from = new int[out.sb.length() + 1];
+        for (int k = 0; k < out.sb.length(); k++) from[k] = out.from.get(k);
+        from[out.sb.length()] = s.length();
+        return new Linear(out.sb.toString(), from);
+    }
+
+    private static final class Out {
+        final StringBuilder sb = new StringBuilder();
+        final java.util.List<Integer> from = new java.util.ArrayList<>();
+
+        Out put(String t, int src) {
+            for (int k = 0; k < t.length(); k++) from.add(src);
+            sb.append(t);
+            return this;
+        }
+
+        Out put(char c, int src) {
+            return put(String.valueOf(c), src);
+        }
+    }
+
+    private static void linear(CharSequence s, int from, int to, Out out) {
         int k = from;
         while (k < to) {
             char c = s.charAt(k);
             if (!isOpen(c)) {
-                out.append(c);
+                out.put(c, k);
                 k++;
                 continue;
             }
             int[] b = slotBounds(s, k);
-            String[] a = new String[b.length - 1];
-            for (int j = 0; j < a.length; j++) {
-                StringBuilder sb = new StringBuilder();
-                int end = j + 1 < a.length ? b[j + 1] - 1 : b[a.length];
-                linear(s, b[j], end, sb);
-                if (sb.length() == 0) throw new IllegalArgumentException("Syntax ERROR");
-                a[j] = sb.toString();
-            }
+            int n = b.length - 1;
+            // What goes before each slot, and after the last one.
+            String[] glue;
             switch (c) {
-                case FRAC:
-                    out.append("((").append(a[0]).append(")÷(").append(a[1]).append("))");
-                    break;
-                case MIXED:
-                    out.append(MIX_F).append(a[0]).append(',').append(a[1]).append(',').append(a[2]).append(')');
-                    break;
-                case POW:
-                    out.append("^(").append(a[0]).append(')');
-                    break;
-                case SQRT:
-                    out.append(SQRT_F).append(a[0]).append(')');
-                    break;
-                case ROOT:
-                    out.append('(').append(a[0]).append(')').append(ROOT_OP).append(a[1]).append(')');
-                    break;
-                case LOGB:
-                    out.append(LOGB_F).append(a[0]).append(',').append(a[1]).append(')');
-                    break;
-                case INTEG:
-                    out.append(INTEG_F).append(a[0]).append(',').append(a[1]).append(',').append(a[2]).append(')');
-                    break;
-                case DIFF:
-                    out.append(DIFF_F).append(a[0]).append(',').append(a[1]).append(')');
-                    break;
-                case SUM:
-                    out.append(SUM_F).append(a[0]).append(',').append(a[1]).append(',').append(a[2]).append(')');
-                    break;
-                case ABS:
-                    out.append(ABS_F).append(a[0]).append(')');
-                    break;
-                default:
-                    throw new IllegalArgumentException("Syntax ERROR");
+                case FRAC: glue = new String[]{"((", ")÷(", "))"}; break;
+                case MIXED: glue = new String[]{MIX_F + "", ",", ",", ")"}; break;
+                case POW: glue = new String[]{"^(", ")"}; break;
+                case POWB: glue = new String[]{"", "^(", ")"}; break;
+                case SQRT: glue = new String[]{SQRT_F + "", ")"}; break;
+                case ROOT: glue = new String[]{"((", ")" + ROOT_OP, "))"}; break;
+                case LOGB: glue = new String[]{LOGB_F + "", ",", ")"}; break;
+                case INTEG: glue = new String[]{INTEG_F + "", ",", ",", ")"}; break;
+                case DIFF: glue = new String[]{DIFF_F + "", ",", ")"}; break;
+                case SUM: glue = new String[]{SUM_F + "", ",", ",", ")"}; break;
+                case ABS: glue = new String[]{ABS_F + "", ")"}; break;
+                default: throw new ErrorAt("Syntax ERROR", k);
             }
-            k = b[b.length - 1] + 1;
+            for (int j = 0; j < n; j++) {
+                int end = j + 1 < n ? b[j + 1] - 1 : b[n];
+                if (b[j] >= end) throw new ErrorAt("Syntax ERROR", b[j]);
+                out.put(glue[j], j == 0 ? k : b[j]);
+                linear(s, b[j], end, out);
+            }
+            out.put(glue[n], b[n]);
+            k = b[n] + 1;
         }
     }
 

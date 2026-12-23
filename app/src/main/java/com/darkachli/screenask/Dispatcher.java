@@ -108,8 +108,8 @@ final class Dispatcher {
     }
 
     /**
-     * Split screen: the AI app takes the right half (landscape) or the bottom half (portrait),
-     * next to what you were doing. Uses multi-window mode (6), which Samsung shows side by side.
+     * Split screen when ScreenAsk does not know which app is on the screen (otherwise SplitActivity does it):
+     * the AI app takes the right half (landscape) or the bottom half (portrait).
      */
     static android.os.Bundle splitOptions(Context c) {
         android.util.DisplayMetrics dm = c.getResources().getDisplayMetrics();
@@ -140,7 +140,15 @@ final class Dispatcher {
     private static boolean launch(Context c, Intent i) {
         if (i.resolveActivity(c.getPackageManager()) == null) return false;
         try {
-            c.startActivity(i, launchOptions(c));
+            // Honor and Huawei split the screen by themselves with their own window mode.
+            boolean split = Store.split(c) && !honorStyle();
+            String ai = i.getPackage() != null ? i.getPackage() : i.getComponent() == null ? "" : i.getComponent().getPackageName();
+            String app = split ? AutoSendService.appInFront() : null;
+            if (split && AutoSendService.onScreen(ai)) c.startActivity(i); // already there, on its half
+            else if (app != null) SplitActivity.open(c, i, app);
+            else if (split && AutoSendService.isRunning()) c.startActivity(i, withWindowingMode( // home screen: nothing to share it with
+                    android.app.ActivityOptions.makeBasic(), 1));
+            else c.startActivity(i, launchOptions(c));
             return true;
         } catch (ActivityNotFoundException e) {
             return false;

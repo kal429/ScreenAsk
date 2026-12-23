@@ -62,6 +62,7 @@ public class AutoSendService extends AccessibilityService {
         getSoftKeyboardController().setShowMode(SHOW_MODE_AUTO); // never start with the keyboard blocked
         getAccessibilityButtonController().registerAccessibilityButtonCallback(buttonCallback);
         startHandle();
+        UpdateCheck.schedule(this);
     }
 
     @Override
@@ -200,8 +201,39 @@ public class AutoSendService extends AccessibilityService {
         }).start();
     }
 
+    /** The apps that were on the screen at the last screenshot, the top one first. Empty for the home screen. */
+    private static volatile List<String> appsOnScreen = new ArrayList<>();
+
+    static String appInFront() {
+        List<String> apps = appsOnScreen;
+        return running && !apps.isEmpty() ? apps.get(0) : null;
+    }
+
+    static boolean onScreen(String pkg) {
+        return running && appsOnScreen.contains(pkg);
+    }
+
+    private List<String> findApps() {
+        List<String> apps = new ArrayList<>();
+        Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+        android.content.pm.ResolveInfo launcher = getPackageManager().resolveActivity(home, 0);
+        String homePkg = launcher == null || launcher.activityInfo == null ? "" : launcher.activityInfo.packageName;
+        for (android.view.accessibility.AccessibilityWindowInfo w : getWindows()) { // the top one comes first
+            if (w.getType() != android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION) continue;
+            AccessibilityNodeInfo r = w.getRoot();
+            String pkg = r == null || r.getPackageName() == null ? "" : r.getPackageName().toString();
+            if (pkg.isEmpty() || pkg.equals(getPackageName())) continue; // the calculator over the app
+            if (pkg.equals(homePkg)) break;
+            // Parts of the system, such as the split screen's divider, are not apps that can be opened.
+            if (!apps.contains(pkg) && getPackageManager().getLaunchIntentForPackage(pkg) != null) apps.add(pkg);
+        }
+        Log.d(TAG, "on screen: " + apps);
+        return apps;
+    }
+
     /** Takes a screenshot without ScreenAsk's own handle in it. */
     private void takeShot(java.util.function.Consumer<Bitmap> done) {
+        appsOnScreen = findApps();
         if (quick != null) quick.setVisible(false);
         handler.postDelayed(() -> takeScreenshot(Display.DEFAULT_DISPLAY, getMainExecutor(), new TakeScreenshotCallback() {
             @Override

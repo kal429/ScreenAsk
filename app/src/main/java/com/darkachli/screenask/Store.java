@@ -34,6 +34,10 @@ public final class Store {
     private static final String KEY_TR_MODE = "translate_mode";
     private static final String KEY_TR_TARGET = "translate_target";
     private static final String KEY_HANDLE_POS = "quick_handle_pos";
+    private static final String KEY_UPDATE = "update_code";
+    private static final String KEY_UPDATE_URL = "update_url";
+    private static final String KEY_UPDATE_SAID = "update_announced";
+    private static final String KEY_ASKED_NOTIFY = "asked_notifications";
 
     private Store() {
     }
@@ -223,6 +227,37 @@ public final class Store {
 
     public static void setHandlePos(Context c, int pos) {
         prefs(c).edit().putInt(KEY_HANDLE_POS, pos).apply();
+    }
+
+    /** The latest released version (its number) and where to download it, from the last update check. */
+    public static int updateCode(Context c) {
+        return prefs(c).getInt(KEY_UPDATE, 0);
+    }
+
+    public static String updateUrl(Context c) {
+        return prefs(c).getString(KEY_UPDATE_URL, "");
+    }
+
+    public static void setUpdate(Context c, int code, String url) {
+        prefs(c).edit().putInt(KEY_UPDATE, code).putString(KEY_UPDATE_URL, url).apply();
+    }
+
+    /** The last version the user was notified about. */
+    public static int updateAnnounced(Context c) {
+        return prefs(c).getInt(KEY_UPDATE_SAID, 0);
+    }
+
+    public static void setUpdateAnnounced(Context c, int code) {
+        prefs(c).edit().putInt(KEY_UPDATE_SAID, code).apply();
+    }
+
+    /** True once ScreenAsk has asked to send notifications: it asks only once. */
+    public static boolean askedNotifications(Context c) {
+        return prefs(c).getBoolean(KEY_ASKED_NOTIFY, false);
+    }
+
+    public static void setAskedNotifications(Context c) {
+        prefs(c).edit().putBoolean(KEY_ASKED_NOTIFY, true).apply();
     }
 
     /** What the auto-send saw the last time it could not finish (to help fix it). */

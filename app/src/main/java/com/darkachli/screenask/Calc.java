@@ -20,6 +20,7 @@ final class Calc {
     /** What the calculator knows: angle unit, mode, Ans, variables, matrices, vectors and statistics. */
     static final class Env {
         int angle = DEG;
+        int fmt = NORM1, digits; // number format, for Rnd(
         boolean complex;
         Val ans = Val.num(0);
         final Map<Character, Val> vars = new HashMap<>();
@@ -30,6 +31,8 @@ final class Calc {
         Env copy() {
             Env e = new Env();
             e.angle = angle;
+            e.fmt = fmt;
+            e.digits = digits;
             e.complex = complex;
             e.ans = ans;
             e.vars.putAll(vars);
@@ -70,32 +73,56 @@ final class Calc {
 
     /** Evaluates the input; statements split by ":" run in turn, "X=…" stores into X. */
     static Result evaluate(String input, Env env) {
-        String lin = MathText.linear(input);
+        MathText.Linear lin = MathText.linearise(input);
         Result last = null;
-        for (String st : splitTop(lin, COLON)) {
-            if (st.isEmpty()) throw syntax();
+        int start = 0;
+        for (String st : splitTop(lin.text, COLON)) {
+            int at = start;
+            start += st.length() + 1;
+            if (st.isEmpty()) throw new MathText.ErrorAt("Syntax ERROR", lin.source(at));
             char target = 0;
             int eq = st.indexOf(EQUALS);
             if (eq >= 0) {
-                if (eq != 1 || VAR_NAMES.indexOf(st.charAt(0)) < 0) throw syntax();
+                if (eq != 1 || VAR_NAMES.indexOf(st.charAt(0)) < 0) throw new MathText.ErrorAt("Syntax ERROR", lin.source(at + eq));
                 target = st.charAt(0);
                 st = st.substring(2);
+                at += 2;
             }
-            last = evalOne(st, env);
+            int[] stop = {0};
+            try {
+                last = evalOne(st, env, stop);
+            } catch (RuntimeException e) {
+                throw new MathText.ErrorAt(message(e), lin.source(at + stop[0]));
+            }
             if (target != 0) env.vars.put(target, last.value);
         }
         if (last == null) throw syntax();
         return last;
     }
 
+    /** The calculator's wording of an error; anything unexpected is a Syntax ERROR. */
+    static String message(RuntimeException e) {
+        String m = e.getMessage();
+        return m != null && (m.endsWith("ERROR") || m.equals("Can't Solve")) ? m : "Syntax ERROR";
+    }
+
     /** One expression, no statements. */
     static Result evalOne(String lin, Env env) {
+        return evalOne(lin, env, new int[1]);
+    }
+
+    /** As above; {@code stop[0]} is how far the input was read, which is where an error is. */
+    private static Result evalOne(String lin, Env env, int[] stop) {
         Calc c = new Calc(closeBrackets(lin), env);
-        Val v = c.sum();
-        if (c.i != c.s.length()) throw syntax();
-        check(v);
-        if (!env.complex && v.isNum() && v.im != 0) throw Val.math();
-        return new Result(v, c.note, c.form);
+        try {
+            Val v = c.sum();
+            if (c.i != c.s.length()) throw syntax();
+            check(v);
+            if (!env.complex && v.isNum() && v.im != 0) throw Val.math();
+            return new Result(v, c.note, c.form);
+        } finally {
+            stop[0] = c.i;
+        }
     }
 
     /** f with X set to x, used by ∫, d/dx, Σ, SOLVE and TABLE. */
@@ -134,7 +161,7 @@ final class Calc {
 
     /** A function key: one character that also opens a bracket. */
     static boolean isFn(char c) {
-        return c >= SIN && c <= ROOT_OP;
+        return c >= SIN && c <= POW_F;
     }
 
     private static String closeBrackets(String expr) {
@@ -175,44 +202,60 @@ final class Calc {
         while (true) {
             if (eat(TIMES) || eat('*')) v = v.mul(combo());
             else if (eat(DIVIDE) || eat('/')) v = v.div(combo());
-            else if (eat(DOT)) v = v.dot(combo());
-            else if (startsFactor()) v = v.mul(combo()); // 2π, 3(4), 2sin(30)
             else return v;
         }
     }
 
+    /** nPr, nCr, ∠ and the vector dot: they bind tighter than × ÷. */
     private Val combo() {
-        Val v = unary();
+        Val v = implied();
         while (true) {
-            if (eat(NCR)) {
-                double r = unary().real();
+            if (eat(DOT)) {
+                v = v.dot(implied());
+            } else if (eat(NCR)) {
+                double r = implied().real();
                 v = Val.num(nPr(v.real(), r) / fact(r));
             } else if (eat(NPR)) {
-                v = Val.num(nPr(v.real(), unary().real()));
+                v = Val.num(nPr(v.real(), implied().real()));
             } else if (eat(ANGLE)) {
                 if (!env.complex) throw syntax();
-                double r = v.real(), th = toRad(unary().real());
+                double r = v.real(), th = toRad(implied().real());
                 v = Val.cx(clean(r * Math.cos(th)), clean(r * Math.sin(th)));
             } else return v;
         }
     }
 
+    /** 2π, 3(4), 2sin(30): a multiplication without its sign goes before × and ÷, so 6÷2(1+2) = 1. */
+    private Val implied() {
+        Val v = unary();
+        while (startsFactor()) v = v.mul(fraction());
+        return v;
+    }
+
     private Val unary() {
         if (eat(MINUS) || eat('-')) return unary().neg();
         if (eat('+')) return unary();
-        return power();
+        return fraction();
     }
 
-    private Val power() {
-        Val base = postfix();
-        if (eat('^')) return base.pow(unary());
-        return base;
+    /** Line input fractions: 2⌟3, and 1⌟2⌟3 for 1 and 2⁄3. */
+    private Val fraction() {
+        Val v = postfix();
+        if (!eat(FRAC_OP)) return v;
+        Val d = postfix();
+        if (!eat(FRAC_OP)) return v.div(d);
+        return v.add(d.div(postfix()));
     }
 
     private Val postfix() {
         Val v = primary();
         while (true) {
-            if (eat(FACTORIAL)) v = Val.num(fact(v.real()));
+            if (eat('^')) v = v.pow(primary());
+            else if (eat(POW_F)) {
+                Val e = sum();
+                expect(')');
+                v = v.pow(e);
+            } else if (eat(FACTORIAL)) v = Val.num(fact(v.real()));
             else if (eat(SQUARE)) v = v.isNum() || v.m != null ? v.pow(Val.num(2)) : v.dot(v);
             else if (eat(CUBE)) v = v.pow(Val.num(3));
             else if (eat(INV)) v = v.inverse();
@@ -269,7 +312,7 @@ final class Calc {
         char c = s.charAt(i);
         if (Character.isDigit(c) || c == '.' || c == '(' || VAR_NAMES.indexOf(c) >= 0) return true;
         if (c == PI || c == EULER || c == ANS || c == RAN || c == IMAG) return true;
-        if (isFn(c) && c != ROOT_OP) return true;
+        if (isFn(c) && c != ROOT_OP && c != POW_F) return true;
         return (c >= MAT_A && c <= VCT_ANS) || isConst(c) || isStat(c);
     }
 
@@ -331,7 +374,7 @@ final class Calc {
                 double r = Math.hypot(x, y), th = fromRad(Math.atan2(y, x));
                 env.vars.put('X', Val.num(r));
                 env.vars.put('Y', Val.num(th));
-                note = "r=" + format(r, 0, 0, true) + ",  θ=" + format(th, 0, 0, true);
+                note = "r=" + format(r, 0, 0, false) + ",θ=" + format(th, 0, 0, false);
                 return Val.num(r);
             }
             case REC: {
@@ -342,7 +385,7 @@ final class Calc {
                 double x = clean(r * Math.cos(th)), y = clean(r * Math.sin(th));
                 env.vars.put('X', Val.num(x));
                 env.vars.put('Y', Val.num(y));
-                note = "X=" + format(x, 0, 0, true) + ",  Y=" + format(y, 0, 0, true);
+                note = "X=" + format(x, 0, 0, false) + ",Y=" + format(y, 0, 0, false);
                 return Val.num(x);
             }
             case RANINT: {
@@ -403,8 +446,15 @@ final class Calc {
                 break;
         }
         Val a = sum();
+        if (f == LOG && eat(',')) { // Line input: log(base, value)
+            double b = a.real(), x = sum().real();
+            expect(')');
+            if (b <= 0 || b == 1 || x <= 0) throw Val.math();
+            return Val.num(Math.log(x) / Math.log(b));
+        }
         expect(')');
         switch (f) {
+            case RND: return Val.num(round(a.real()));
             case SIN: return Val.num(clean(Math.sin(toRad(a.real()))));
             case COS: return Val.num(clean(Math.cos(toRad(a.real()))));
             case TAN: {
@@ -518,10 +568,19 @@ final class Calc {
             int es = i;
             while (i < s.length() && Character.isDigit(s.charAt(i))) i++;
             if (es == i) throw syntax();
+            if (i - es > 2) throw syntax();
             int exp = Integer.parseInt(s.substring(es, i));
-            v *= Math.pow(10, neg ? -exp : exp);
+            v = Double.parseDouble(s.substring(start, es - (neg ? 2 : 1)) + "E" + (neg ? "-" : "") + exp);
         }
         return v;
+    }
+
+    /** Rnd(: the value rounded to what the display shows. */
+    private double round(double x) {
+        java.math.BigDecimal b = new java.math.BigDecimal(x);
+        if (env.fmt == FIX) return b.setScale(env.digits, java.math.RoundingMode.HALF_UP).doubleValue();
+        int sig = env.fmt == SCI && env.digits != 0 ? env.digits : 10;
+        return b.round(new java.math.MathContext(sig)).doubleValue();
     }
 
     private double toRad(double a) {
@@ -653,6 +712,12 @@ final class Calc {
         return minus(bd.stripTrailingZeros().toPlainString()) + (plain ? "×10^" + e : "×10" + pow(e));
     }
 
+    /** The number written with the given power of ten: 1234 at 0 is 1234×10⁰. */
+    static String formatEngAt(double v, int exp) {
+        java.math.BigDecimal bd = new java.math.BigDecimal(v).movePointLeft(exp).round(new java.math.MathContext(10));
+        return minus(bd.stripTrailingZeros().toPlainString()) + "×10" + pow(minus(String.valueOf(exp)));
+    }
+
     /** Degrees, minutes, seconds: 1.5 → 1°30′0″. */
     static String formatDms(double v) {
         double a = Math.abs(v);
@@ -692,7 +757,7 @@ final class Calc {
      * a√b⁄c when {@code surds}, or bπ⁄c when {@code pi}. Null when the value is none of these.
      */
     static String exact(double v, boolean mixed, boolean surds, boolean pi) {
-        if (v == Math.rint(v) && Math.abs(v) < 1e10) return null;
+        if (Math.abs(v - Math.rint(v)) < 1e-12 * Math.max(1, Math.abs(v)) && Math.abs(v) < 1e10) return null;
         long[] f = toFraction(v);
         // Like the real one: a fraction while numerator and denominator together fit in 10 digits.
         if (f != null && String.valueOf(Math.abs(f[0])).length() + String.valueOf(f[1]).length() <= 10) {
@@ -762,7 +827,34 @@ final class Calc {
                 }
             }
         }
+        return twoSurds(v);
+    }
+
+    /** (q√r+p√s)⁄d, larger root first, as in sin 15° = (√6−√2)⁄4. Null if the value is not of that form. */
+    private static String twoSurds(double v) {
+        for (int d = 1; d <= 12; d++) {
+            double vd = v * d;
+            if (Math.abs(vd) > 1e3) return null;
+            for (int a = SQUARE_FREE.length - 1; a > 0; a--) {
+                double ra = Math.sqrt(SQUARE_FREE[a]);
+                for (int b = 0; b < a; b++) {
+                    double rb = Math.sqrt(SQUARE_FREE[b]);
+                    for (int q = -20; q <= 20; q++) {
+                        if (q == 0) continue;
+                        double p = (vd - q * ra) / rb;
+                        if (Math.abs(p) < 0.5 || Math.abs(p) > 20 || Math.abs(p - Math.rint(p)) > 1e-11) continue;
+                        String top = surd(q, SQUARE_FREE[a], false) + surd((int) Math.rint(p), SQUARE_FREE[b], true);
+                        return d == 1 ? top : MathText.frac(top, String.valueOf(d));
+                    }
+                }
+            }
+        }
         return null;
+    }
+
+    private static String surd(int k, int root, boolean plus) {
+        return (k < 0 ? "−" : plus ? "+" : "") + (Math.abs(k) == 1 ? "" : String.valueOf(Math.abs(k)))
+                + MathText.sqrt(String.valueOf(root));
     }
 
     private static String fraction(long n, long d, boolean mixed, String suffix) {
@@ -771,8 +863,7 @@ final class Calc {
         if (mixed && n > d && suffix.isEmpty()) {
             return sign + MathText.mixed(String.valueOf(n / d), String.valueOf(n % d), String.valueOf(d));
         }
-        String top = (n == 1 && !suffix.isEmpty() ? "" : String.valueOf(n)) + suffix;
-        return sign + MathText.frac(top, String.valueOf(d));
+        return sign + MathText.frac(String.valueOf(n), String.valueOf(d)) + suffix; // π stands after: ⅔π
     }
 
     static long gcd(long a, long b) {

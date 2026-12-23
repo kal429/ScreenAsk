@@ -1,15 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Only used to download the on-device translation language packs (once). -->
+    <!-- Used to download the on-device translation language packs (once), and to look for a new version. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Only used to say that a new version is out. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- The AI apps ScreenAsk opens (needed for package visibility on Android 11+). -->
     <queries>
         <package android:name="com.anthropic.claude" />
         <package android:name="com.google.android.apps.bard" />
         <package android:name="com.openai.chatgpt" />
+        <!-- Split screen puts the app the user is in on the other half: it is opened like from the home screen. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
     </queries>
 
     <application
@@ -37,7 +44,7 @@
             android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleTask"
-            android:taskAffinity="com.darkachli.screenask.translate"
+            android:taskAffinity="${applicationId}.translate"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:theme="@style/Theme.ScreenAsk.Overlay" />
 
@@ -46,10 +53,19 @@
             android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleTask"
-            android:taskAffinity="com.darkachli.screenask.capture"
+            android:taskAffinity="${applicationId}.capture"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:theme="@style/CaptureTheme"
             android:windowSoftInputMode="adjustResize|stateHidden" />
+
+        <activity
+            android:name=".SplitActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:resizeableActivity="true"
+            android:taskAffinity="${applicationId}.split"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|density"
+            android:theme="@style/CaptureTheme" />
 
         <activity
             android:name=".SetupActivity"
@@ -63,8 +79,11 @@
             android:label="@string/s_calc"
             android:launchMode="singleTask"
             android:resizeableActivity="true"
-            android:taskAffinity="com.darkachli.screenask.calculator"
-            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+            android:taskAffinity="${applicationId}.calculator"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+            <layout android:minWidth="200dp" android:minHeight="420dp" />
+        </activity>
 
         <service
             android:name=".CaptureTile"
@@ -90,9 +109,14 @@
                 android:resource="@xml/autosend_service" />
         </service>
 
+        <service
+            android:name=".UpdateCheck"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <provider
             android:name=".ShotProvider"
-            android:authorities="com.darkachli.screenask.shots"
+            android:authorities="${applicationId}.shots"
             android:exported="false"
             android:grantUriPermissions="true" />
     </application>
