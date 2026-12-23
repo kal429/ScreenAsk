@@ -106,6 +106,7 @@ public class TranslateActivity extends Activity {
         final int lines;
         final List<Rect> elemBoxes = new ArrayList<>(); // where each word of the original is
         final List<int[]> elemRanges = new ArrayList<>(); // where each word of the original is in text
+        boolean keep; // an equation or a number: left as it is on the screen
         String translated;
         int bg = Color.WHITE, fg = Color.BLACK;
         StaticLayout layout;
@@ -420,34 +421,27 @@ public class TranslateActivity extends Activity {
         recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
         recognizer.process(InputImage.fromBitmap(shot, 0))
                 .addOnSuccessListener(result -> {
+                    List<String> all = new ArrayList<>();
+                    for (Text.TextBlock tb : result.getTextBlocks()) for (Text.Line line : tb.getLines()) all.add(line.getText());
+                    symbols = MathGuard.symbols(all);
                     for (Text.TextBlock tb : result.getTextBlocks()) {
                         Rect r = tb.getBoundingBox();
                         if (r == null || tb.getText().trim().isEmpty()) continue;
                         if (area != null && !Rect.intersects(area, r)) continue;
                         if (calc != null && calc.contains(r.centerX(), r.centerY())) continue; // our own calculator
-                        // Join the lines of a block into one sentence, as it is one piece of text,
-                        // and remember where each word is so it can be selected.
-                        StringBuilder sb = new StringBuilder();
-                        List<Rect> boxes = new ArrayList<>();
-                        List<int[]> ranges = new ArrayList<>();
-                        for (Text.Line line : tb.getLines()) {
-                            for (Text.Element el : line.getElements()) {
-                                Rect eb = el.getBoundingBox();
-                                if (eb == null || el.getText().isEmpty()) continue;
-                                if (sb.length() > 0) sb.append(' ');
-                                ranges.add(new int[]{sb.length(), sb.length() + el.getText().length()});
-                                boxes.add(eb);
-                                sb.append(el.getText());
+                        // An equation on a line of its own is not part of the text around it.
+                        List<Text.Line> lines = tb.getLines(), group = new ArrayList<>();
+                        boolean equation = false;
+                        for (Text.Line line : lines) {
+                            boolean eq = MathGuard.equation(line.getText(), symbols);
+                            if (eq != equation && !group.isEmpty()) {
+                                addBlock(group, null);
+                                group.clear();
                             }
+                            equation = eq;
+                            group.add(line);
                         }
-                        String joined = sb.length() > 0 ? sb.toString() : tb.getText().replace('\n', ' ');
-                        Block bl = new Block(r, joined, tb.getLines().size());
-                        if (sb.length() > 0) {
-                            bl.elemBoxes.addAll(boxes);
-                            bl.elemRanges.addAll(ranges);
-                        }
-                        sampleColors(bl);
-                        blocks.add(bl);
+                        addBlock(group, group.size() == lines.size() ? r : null);
                     }
                     if (blocks.isEmpty()) {
                         setStatus(getString(R.string.tl_none));
@@ -456,6 +450,38 @@ public class TranslateActivity extends Activity {
                     startTranslation();
                 })
                 .addOnFailureListener(e -> setStatus(getString(R.string.tl_none)));
+    }
+
+    private Set<String> symbols = new HashSet<>(); // names of quantities on this page, such as Tb
+
+    /**
+     * Joins the lines into one sentence, as they are one piece of text, and remembers where each word is
+     * so it can be selected. box is null when the lines are only a part of a block.
+     */
+    private void addBlock(List<Text.Line> lines, Rect box) {
+        StringBuilder sb = new StringBuilder();
+        List<Rect> boxes = new ArrayList<>();
+        List<int[]> ranges = new ArrayList<>();
+        Rect union = new Rect();
+        for (Text.Line line : lines) {
+            if (line.getBoundingBox() != null) union.union(line.getBoundingBox());
+            for (Text.Element el : line.getElements()) {
+                Rect eb = el.getBoundingBox();
+                if (eb == null || el.getText().isEmpty()) continue;
+                if (sb.length() > 0) sb.append(' ');
+                ranges.add(new int[]{sb.length(), sb.length() + el.getText().length()});
+                boxes.add(eb);
+                sb.append(el.getText());
+            }
+        }
+        if (box == null) box = union;
+        if (sb.length() == 0 || box.isEmpty()) return;
+        Block bl = new Block(box, sb.toString(), lines.size());
+        bl.elemBoxes.addAll(boxes);
+        bl.elemRanges.addAll(ranges);
+        bl.keep = MathGuard.nothingToTranslate(bl.text, symbols);
+        sampleColors(bl);
+        blocks.add(bl);
     }
 
     // ---------- Step 2: which language is it? ----------
@@ -522,8 +548,9 @@ public class TranslateActivity extends Activity {
                 .addOnSuccessListener(x -> {
                     if (tr != translator) return;
                     setStatus(getString(R.string.tl_translating), true);
+                    boolean rtl = RTL.contains(tgt);
                     List<Task<String>> tasks = new ArrayList<>();
-                    for (Block b : blocks) tasks.add(tr.translate(b.text));
+                    for (Block b : blocks) tasks.add(b.keep ? Tasks.forResult(null) : translateBlock(tr, b, rtl));
                     Tasks.whenAllComplete(tasks).addOnSuccessListener(done -> {
                         if (tr != translator) return;
                         for (int k = 0; k < blocks.size(); k++) {
@@ -545,6 +572,35 @@ public class TranslateActivity extends Activity {
                     });
                 })
                 .addOnFailureListener(e -> setStatus(getString(R.string.tl_no_pack)));
+    }
+
+    private static final Set<String> RTL = new HashSet<>(Arrays.asList("ar", "fa", "he", "iw", "ur"));
+
+    /** Translates the words of a block and puts its symbols, equations and units back as they were. */
+    private Task<String> translateBlock(Translator tr, Block b, boolean rtl) {
+        List<Task<String>> tasks = new ArrayList<>();
+        for (MathGuard.Part p : MathGuard.parts(b.text, symbols)) tasks.add(translatePart(tr, p, rtl));
+        return joined(tasks, b.text, rtl);
+    }
+
+    private Task<String> translatePart(Translator tr, MathGuard.Part p, boolean rtl) {
+        if (p.keep) return Tasks.forResult(MathGuard.isolate(p.text, rtl));
+        return tr.translate(p.text).onSuccessTask(s -> {
+            String full = MathGuard.restore(s, p, rtl);
+            if (full != null) return Tasks.forResult(full);
+            // The translator lost a stand-in number: translate the words between them one by one.
+            List<Task<String>> tasks = new ArrayList<>();
+            for (MathGuard.Part q : MathGuard.split(p)) tasks.add(translatePart(tr, q, rtl));
+            return joined(tasks, p.text, rtl);
+        });
+    }
+
+    private static Task<String> joined(List<Task<String>> tasks, String original, boolean rtl) {
+        return Tasks.whenAllSuccess(tasks).onSuccessTask(list -> {
+            List<String> parts = new ArrayList<>();
+            for (Object o : list) parts.add(String.valueOf(o));
+            return Tasks.forResult(MathGuard.join(parts, original, rtl));
+        });
     }
 
     /** Translate again after the user changed a language. */
@@ -570,7 +626,7 @@ public class TranslateActivity extends Activity {
 
     private void copy(String text) {
         ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-        cm.setPrimaryClip(ClipData.newPlainText("ScreenAsk", text));
+        cm.setPrimaryClip(ClipData.newPlainText("ScreenAsk", MathGuard.clean(text)));
         Toast.makeText(this, R.string.tl_copied, Toast.LENGTH_SHORT).show();
     }
 
