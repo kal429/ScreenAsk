@@ -25,7 +25,7 @@ import java.util.List;
 
 /**
  * ScreenAsk's own handle on the screen edge (drawn by the accessibility service).
- * - Tap: opens the full ScreenAsk screen (box selection and message box).
+ * - Tap: opens the full ScreenAsk screen (box selection).
  * - Double tap: tucks it away as a thin line (tap the line to bring it back), e.g. to watch a video.
  * - Drag out of it: Claude / Gemini / ChatGPT appear; release on one to send the whole screen to it at once.
  * - Long-press: move it along its edge, or drop it on "Hide" to tuck it away as a thin line (tap the line
