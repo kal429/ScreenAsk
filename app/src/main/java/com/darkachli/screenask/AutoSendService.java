@@ -297,12 +297,30 @@ public class AutoSendService extends AccessibilityService {
                     }
                 }
             }
-            quick.tick(ime, CaptureActivity.isShowing(), fullScreen(windows));
+            quick.tick(ime, CaptureActivity.isShowing(), locked() || fullScreen(windows));
             if (ime != lastIme) {
                 lastIme = ime;
                 Log.d(TAG, "keyboard on screen=" + ime);
             }
             handler.postDelayed(this, 800);
+        }
+    };
+
+    /** The tab has no place on the lock screen or on the always-on display. */
+    private boolean locked() {
+        android.app.KeyguardManager km = getSystemService(android.app.KeyguardManager.class);
+        android.os.PowerManager pm = getSystemService(android.os.PowerManager.class);
+        return km != null && km.isKeyguardLocked() || pm != null && !pm.isInteractive();
+    }
+
+    /** The check above stands still while the device sleeps, so look at once when the screen goes off or comes on. */
+    private final android.content.BroadcastReceiver screenWatch = new android.content.BroadcastReceiver() {
+        @Override
+        public void onReceive(android.content.Context c, Intent i) {
+            if (quick == null) return;
+            if (Intent.ACTION_SCREEN_OFF.equals(i.getAction())) quick.setVisible(false);
+            handler.removeCallbacks(keyboardWatch);
+            handler.post(keyboardWatch);
         }
     };
 
@@ -354,11 +372,18 @@ public class AutoSendService extends AccessibilityService {
         });
         quick.update();
         handler.post(keyboardWatch);
+        android.content.IntentFilter f = new android.content.IntentFilter(Intent.ACTION_SCREEN_OFF);
+        f.addAction(Intent.ACTION_SCREEN_ON);
+        f.addAction(Intent.ACTION_USER_PRESENT);
+        registerReceiver(screenWatch, f); // sent by Android itself only
     }
 
     private void stopHandle() {
         handler.removeCallbacks(keyboardWatch);
-        if (quick != null) quick.remove();
+        if (quick != null) {
+            unregisterReceiver(screenWatch);
+            quick.remove();
+        }
         quick = null;
     }
 
