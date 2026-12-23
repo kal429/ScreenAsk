@@ -249,12 +249,42 @@ public class SetupActivity extends Activity {
     private void showMode() {
         add(Ui.headline(this, getString(R.string.setup_mode_title)));
         add(Ui.body(this, getString(R.string.setup_mode_body)));
+        View side = sidePicker(this);
+        side.setVisibility(Store.openMode(this) == 2 ? View.VISIBLE : View.GONE);
         add(new Ui.Options(this, false)
                 .add(1, getString(R.string.setup_mode_popup), getString(R.string.setup_mode_popup_desc))
                 .add(0, getString(R.string.setup_mode_full), getString(R.string.setup_mode_full_desc))
                 .add(2, getString(R.string.setup_mode_split), getString(R.string.setup_mode_split_desc))
                 .value(Store.openMode(this))
-                .onPick(m -> Store.setOpenMode(this, m)));
+                .onPick(m -> {
+                    Store.setOpenMode(this, m);
+                    side.setVisibility(m == 2 ? View.VISIBLE : View.GONE);
+                }));
+        add(side);
+    }
+
+    /** Which half the AI app takes in split screen. Shown only while split screen is chosen. */
+    static View sidePicker(Activity a) {
+        LinearLayout box = Ui.column(a);
+        box.setPadding(0, Ui.dp(a, 16), 0, 0);
+        box.addView(Ui.text(a, com.google.android.material.R.style.TextAppearance_Material3_TitleMedium,
+                a.getString(R.string.split_side), Ui.onSurface(a)));
+        MaterialButtonToggleGroup group = new MaterialButtonToggleGroup(a);
+        group.setLayoutDirection(View.LAYOUT_DIRECTION_LTR); // "Left" is on the left in Arabic too
+        group.setSingleSelection(true);
+        group.setSelectionRequired(true);
+        MaterialButton left = Ui.button(a, Ui.OUTLINED, a.getString(R.string.split_left), null);
+        MaterialButton right = Ui.button(a, Ui.OUTLINED, a.getString(R.string.split_right), null);
+        left.setId(View.generateViewId());
+        right.setId(View.generateViewId());
+        group.addView(left);
+        group.addView(right);
+        group.check(Store.aiOnRight(a) ? right.getId() : left.getId());
+        group.addOnButtonCheckedListener((g, id, checked) -> {
+            if (checked) Store.setAiOnRight(a, id == right.getId());
+        });
+        box.addView(group);
+        return box;
     }
 
     // Step 4: sending — auto-send, same chat, and Claude's "Send to" choice

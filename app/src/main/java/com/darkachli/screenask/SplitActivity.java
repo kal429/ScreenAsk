@@ -22,6 +22,8 @@ public class SplitActivity extends Activity {
 
     private static final String TAG = "ScreenAsk";
     private static final String AI = "ai", BESIDE = "beside";
+    private static final String SIDE_KEY = "android:activity.enterSplitSideWithAdjacentFlag";
+    private static final int SIDE_LEFT = 3, SIDE_RIGHT = 4;
 
     /** Android merges two openings that overlap, and then the second app is lost: leave a gap between them. */
     private static final long SETTLE_MS = 350;
@@ -63,7 +65,11 @@ public class SplitActivity extends Activity {
             openAi();
             return;
         }
-        startActivity(app.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT));
+        // Samsung lets an app say on which side the other one opens; other makers ignore it.
+        Bundle options = android.app.ActivityOptions.makeBasic().toBundle();
+        if (options == null) options = new Bundle();
+        options.putInt(SIDE_KEY, Store.aiOnRight(this) ? SIDE_LEFT : SIDE_RIGHT);
+        startActivity(app.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT), options);
         waitForSplit(0);
     }
 

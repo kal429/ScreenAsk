@@ -20,6 +20,7 @@ public final class Store {
     private static final String KEY_AUTO = "auto_send";
     private static final String KEY_KEEP = "keep_same_chat";
     private static final String KEY_SESSION = "session_start_";
+    private static final String KEY_CHAT = "session_chat_";
     private static final String KEY_CLAUDE_MODE = "claude_mode";
     private static final String KEY_CLAUDE_PROJECT = "claude_project";
     private static final String KEY_DIAG = "autosend_diag";
@@ -27,6 +28,7 @@ public final class Store {
     private static final String KEY_HANDLE = "quick_handle";
     private static final String KEY_CALC = "calculator";
     private static final String KEY_SPLIT = "split_screen";
+    private static final String KEY_AI_RIGHT = "split_ai_right";
     private static final String KEY_SETUP = "setup_done";
     private static final String KEY_AIS = "enabled_ais";
     private static final String KEY_TR_AI = "translate_ai";
@@ -229,6 +231,15 @@ public final class Store {
         prefs(c).edit().putInt(KEY_HANDLE_POS, pos).apply();
     }
 
+    /** Split screen: the AI app takes the right half (the default) or the left one. */
+    public static boolean aiOnRight(Context c) {
+        return prefs(c).getBoolean(KEY_AI_RIGHT, true);
+    }
+
+    public static void setAiOnRight(Context c, boolean right) {
+        prefs(c).edit().putBoolean(KEY_AI_RIGHT, right).apply();
+    }
+
     /** The latest released version (its number) and where to download it, from the last update check. */
     public static int updateCode(Context c) {
         return prefs(c).getInt(KEY_UPDATE, 0);
@@ -281,7 +292,22 @@ public final class Store {
     }
 
     public static void startSession(Context c, AiTarget t) {
-        prefs(c).edit().putLong(KEY_SESSION + t.key, System.currentTimeMillis()).apply();
+        prefs(c).edit().putLong(KEY_SESSION + t.key, System.currentTimeMillis())
+                .putInt(KEY_CHAT + t.key, CHAT_USED).apply();
+    }
+
+    /**
+     * How far the chat of this session has come. Only a chat that was really used is looked for in the AI
+     * app's list later: if the image never went out, the newest chat there is an older one of the user's.
+     */
+    public static final int CHAT_WAITING = 0, CHAT_EMPTY = 1, CHAT_USED = 2;
+
+    public static int chatState(Context c, AiTarget t) {
+        return prefs(c).getInt(KEY_CHAT + t.key, CHAT_USED);
+    }
+
+    public static void setChatState(Context c, AiTarget t, int state) {
+        prefs(c).edit().putInt(KEY_CHAT + t.key, state).apply();
     }
 
     public static void endSession(Context c, AiTarget t) {

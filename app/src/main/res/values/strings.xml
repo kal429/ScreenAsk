@@ -193,4 +193,7 @@
     <string name="setup_notify_body">ScreenAsk sends a notification only when a new version is out.</string>
     <string name="setup_notify_ok">Notifications are allowed</string>
     <string name="setup_notify_no">Notifications are off</string>
+    <string name="split_side">Side of the AI app</string>
+    <string name="split_left">Left</string>
+    <string name="split_right">Right</string>
 </resources>

@@ -105,7 +105,9 @@ public class AutoSendService extends AccessibilityService {
     static void beginAutoSend() {
         AutoSendService s = instance;
         Pending p = Pending.get();
-        if (s == null || p == null || !p.pressSend) return;
+        if (s == null || p == null) return;
+        if (!p.opened) s.schedule(700); // an app that is already in front may send no event
+        if (!p.pressSend) return;
         p.keyboardOff = true;
         s.keyboardOff();
     }
@@ -214,8 +216,18 @@ public class AutoSendService extends AccessibilityService {
         return running && appsOnScreen.contains(pkg);
     }
 
+    /**
+     * Android keeps a copy of the windows for this service and only renews it on events, which the service
+     * gets from the AI apps alone: without this, the home screen is still listed after another app has opened.
+     */
+    private void forgetOldWindows() {
+        if (android.os.Build.VERSION.SDK_INT >= 33) clearCache();
+        else setServiceInfo(getServiceInfo()); // also empties the copy
+    }
+
     private List<String> findApps() {
         List<String> apps = new ArrayList<>();
+        forgetOldWindows();
         Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
         android.content.pm.ResolveInfo launcher = getPackageManager().resolveActivity(home, 0);
         String homePkg = launcher == null || launcher.activityInfo == null ? "" : launcher.activityInfo.packageName;
@@ -357,10 +369,58 @@ public class AutoSendService extends AccessibilityService {
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
         Pending p = Pending.get();
-        if (p == null || event.getPackageName() == null) return;
+        if (event.getPackageName() == null) return;
+        watchChat(event.getPackageName());
+        if (p == null) return;
         if (!p.ownsPackage(event.getPackageName())) return;
         Log.v(TAG, "event " + AccessibilityEvent.eventTypeToString(event.getEventType()));
         schedule(350);
+    }
+
+    private long chatLookedAt;
+
+    /** After a new chat was started: notes when it has been used, so that it can be found again later. */
+    private void watchChat(CharSequence pkg) {
+        for (AiTarget t : AiTarget.values()) {
+            if (t == AiTarget.GEMINI || !t.ownsPackage(pkg) || !Store.sessionActive(this, t)) continue;
+            int state = Store.chatState(this, t);
+            long now = android.os.SystemClock.elapsedRealtime();
+            if (state == Store.CHAT_USED || now - chatLookedAt < 500) return;
+            chatLookedAt = now;
+            AccessibilityNodeInfo root = getRootInActiveWindow();
+            if (root == null || !t.ownsPackage(root.getPackageName())) return;
+            int chat = chatOnScreen(root);
+            if (state == Store.CHAT_WAITING && chat == EMPTY_CHAT) Store.setChatState(this, t, Store.CHAT_EMPTY);
+            if (state == Store.CHAT_EMPTY && chat == OPEN_CHAT) Store.setChatState(this, t, Store.CHAT_USED);
+            return;
+        }
+    }
+
+    private static final int NO_CHAT = 0, EMPTY_CHAT = 1, OPEN_CHAT = 2;
+    private static final String[] UPGRADE_WORDS = {"plus", "upgrade", "ترقية"};
+
+    /**
+     * Whether Claude or ChatGPT shows a new chat or one with messages, told in any language by the top bar:
+     * a new chat has the menu and one more button there, an open chat has more (new chat, options).
+     */
+    private static int chatOnScreen(AccessibilityNodeInfo root) {
+        AccessibilityNodeInfo menu = findMenuButton(root);
+        if (menu == null || findEditable(root) == null) return NO_CHAT;
+        android.graphics.Rect bar = new android.graphics.Rect(), r = new android.graphics.Rect();
+        menu.getBoundsInScreen(bar);
+        List<AccessibilityNodeInfo> all = new ArrayList<>();
+        preorder(root, all);
+        int buttons = 0;
+        for (AccessibilityNodeInfo n : all) {
+            if (!n.isClickable() || !n.isVisibleToUser() || n.isEditable()) continue;
+            n.getBoundsInScreen(r);
+            if (r.centerY() < bar.top || r.centerY() > bar.bottom || r.height() > bar.height() * 3 / 2) continue;
+            String label = norm(n.getText()) + " " + norm(n.getContentDescription());
+            boolean offer = false;
+            for (String w : UPGRADE_WORDS) if (label.contains(w)) offer = true;
+            if (!offer) buttons++;
+        }
+        return buttons > 2 ? OPEN_CHAT : EMPTY_CHAT;
     }
 
     @Override
@@ -429,10 +489,28 @@ public class AutoSendService extends AccessibilityService {
             }
         }
 
-        // 1b. Gemini: its launcher opens a new chat, so open the newest chat in the sidebar.
+        // 1b. Gemini's launcher opens a new chat, and so do Claude and ChatGPT once their window has been
+        // closed: open the newest chat in the sidebar.
         if (!p.opened) {
             if (p.openStartedAt == 0) p.openStartedAt = p.age();
-            AccessibilityNodeInfo latest = findLatestChat(root);
+            if (p.target != AiTarget.GEMINI && !p.drawerTried) {
+                int chat = chatOnScreen(root);
+                Log.d(TAG, "chat on screen: " + chat);
+                if (chat == OPEN_CHAT) { // it was left open: stay there
+                    p.opened = true;
+                    schedule(100);
+                    return;
+                }
+                if (chat == EMPTY_CHAT && p.emptySince == 0) p.emptySince = p.age();
+                boolean empty = chat == EMPTY_CHAT && p.age() - p.emptySince >= 700; // not just while it opens
+                if (!empty) {
+                    if (p.age() - p.openStartedAt >= 8000) p.opened = true;
+                    schedule(350);
+                    return;
+                }
+                p.openStartedAt = p.age();
+            }
+            AccessibilityNodeInfo latest = findLatestChat(root, p.target == AiTarget.GEMINI);
             if (latest != null && latest.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
                 p.opened = true;
                 schedule(1500);
@@ -451,6 +529,11 @@ public class AutoSendService extends AccessibilityService {
                 return;
             }
             p.opened = true; // could not find the list: carry on in the chat that is open
+            if (p.target != AiTarget.GEMINI && p.drawerTried) {
+                performGlobalAction(GLOBAL_ACTION_BACK); // closes the sidebar again
+                schedule(800);
+                return;
+            }
         }
 
         AccessibilityNodeInfo field = findEditable(root);
@@ -499,6 +582,7 @@ public class AutoSendService extends AccessibilityService {
         if (p.sendTries > 0 && (send == null || !hasAttachment(root))) {
             // The Send button is gone (the app is answering) or the box is empty: the message went out.
             Log.d(TAG, "sent after " + p.sendTries + " tries");
+            Store.setChatState(this, p.target, Store.CHAT_USED);
             finishPending(p, field);
             return;
         }
@@ -572,7 +656,8 @@ public class AutoSendService extends AccessibilityService {
 
     /** Headers above the chat history list in Gemini's sidebar. */
     private static final String[] HISTORY_HEADERS = {
-            "الكل", "all", "recent", "recents", "chats", "الأخيرة", "المحادثات الأخيرة", "المحادثات", "الأحدث"
+            "الكل", "all", "recent", "recents", "chats", "الأخيرة", "المحادثات الأخيرة", "المحادثات", "الأحدث",
+            "الدردشات", "الحديثة"
     };
     private static final String[] MENU_WORDS = {"menu", "drawer", "sidebar", "navigation", "القائمة", "الشريط الجانبي", "التنقل"};
 
@@ -584,23 +669,26 @@ public class AutoSendService extends AccessibilityService {
         }
     }
 
-    /** The first chat listed after the history header: the newest chat. */
-    private static AccessibilityNodeInfo findLatestChat(AccessibilityNodeInfo root) {
+    /** The first chat listed after the history header: the newest chat (not Claude's Code sessions). */
+    private static AccessibilityNodeInfo findLatestChat(AccessibilityNodeInfo root, boolean gemini) {
         List<AccessibilityNodeInfo> order = new ArrayList<>();
         preorder(root, order);
         for (AccessibilityNodeInfo n : order) {
             String id = n.getViewIdResourceName();
-            if (id != null && id.endsWith("/thread_item") && n.isVisibleToUser() && n.isClickable()) return n;
+            if (id != null && (id.equals("thread_item") || id.endsWith("/thread_item")) && n.isVisibleToUser() && n.isClickable()) return n;
         }
         boolean afterHeader = false;
         for (AccessibilityNodeInfo n : order) {
             if (!n.isVisibleToUser()) continue;
             String t = norm(n.getText());
             if (!afterHeader) {
-                for (String h : HISTORY_HEADERS) if (t.equals(h)) afterHeader = true;
+                for (String h : HISTORY_HEADERS) {
+                    // Claude also has a "Chats" button in its menu; its header cannot be pressed, Gemini's can.
+                    if (t.equals(h) && (gemini || clickableSelfOrParent(n) == null)) afterHeader = true;
+                }
                 continue;
             }
-            if (t.isEmpty()) continue;
+            if (t.isEmpty() || norm(n.getContentDescription()).endsWith(", code")) continue;
             AccessibilityNodeInfo c = clickableSelfOrParent(n);
             if (c != null && !c.isEditable()) return c;
         }

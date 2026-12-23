@@ -178,7 +178,11 @@ final class Dispatcher {
             if (!text.isEmpty()) share.putExtra(Intent.EXTRA_TEXT, text);
             share.setClipData(clip);
             if (!launch(c, share)) return APP_MISSING;
-            if (Store.keepSameChat(c) && !oneOff) Store.startSession(c, t);
+            boolean session = Store.keepSameChat(c) && !oneOff;
+            if (session) {
+                Store.startSession(c, t);
+                Store.setChatState(c, t, Store.CHAT_WAITING);
+            }
 
             // Claude shows its own "Send to" sheet: pick New session or a chat in the chosen project.
             int pick = 0;
@@ -188,8 +192,10 @@ final class Dispatcher {
             } else if (t == AiTarget.CLAUDE) {
                 int mode = Store.claudeMode(c);
                 if (mode == Store.CLAUDE_NEW) pick = 1;
-                else if (mode == Store.CLAUDE_PROJECT && !Store.claudeProject(c).isEmpty()) pick = 2;
-                else life = Pending.ASK_LIFETIME_MS;
+                else if (mode == Store.CLAUDE_PROJECT && !Store.claudeProject(c).isEmpty()) {
+                    pick = 2;
+                    if (session) Store.setChatState(c, t, Store.CHAT_USED); // it goes into a chat that exists
+                } else life = Pending.ASK_LIFETIME_MS;
             }
             if (service && (auto || !text.isEmpty() || pick != 0)) {
                 Pending.set(t, false, auto, text, pick, Store.claudeProject(c), life);
@@ -205,7 +211,8 @@ final class Dispatcher {
         if (cm != null) cm.setPrimaryClip(clip);
         launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         if (!launch(c, launch)) return APP_MISSING;
-        boolean openLatest = service && t == AiTarget.GEMINI;
+        // Gemini always opens on a new chat; Claude and ChatGPT do once their window has been closed.
+        boolean openLatest = service && (t == AiTarget.GEMINI || Store.chatState(c, t) == Store.CHAT_USED);
         if (auto) {
             Pending.set(t, true, true, text, 0, "", Pending.LIFETIME_MS, openLatest);
             AutoSendService.beginAutoSend();
@@ -213,6 +220,7 @@ final class Dispatcher {
         }
         if (service && (!text.isEmpty() || openLatest)) {
             Pending.set(t, false, false, text, 0, "", Pending.LIFETIME_MS, openLatest);
+            AutoSendService.beginAutoSend();
         }
         return SAME_COPIED;
     }

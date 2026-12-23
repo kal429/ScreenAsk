@@ -44,6 +44,7 @@ public class MainActivity extends Activity {
     private TextView diag;
     private LinearLayout chats;
     private MaterialButton update;
+    private View splitSide;
     private boolean refreshing;
 
     @Override
@@ -181,8 +182,13 @@ public class MainActivity extends Activity {
                 .add(1, getString(R.string.setup_mode_popup), getString(R.string.setup_mode_popup_desc))
                 .add(0, getString(R.string.setup_mode_full), getString(R.string.setup_mode_full_desc))
                 .add(2, getString(R.string.setup_mode_split), getString(R.string.setup_mode_split_desc))
-                .onPick(m -> Store.setOpenMode(this, m));
+                .onPick(m -> {
+                    Store.setOpenMode(this, m);
+                    splitSide.setVisibility(m == 2 ? View.VISIBLE : View.GONE);
+                });
         c.addView(modeList, topGap(12));
+        splitSide = SetupActivity.sidePicker(this);
+        c.addView(splitSide);
 
         // Daily chats
         c.addView(Ui.section(this, getString(R.string.chats_title)));
@@ -318,6 +324,7 @@ public class MainActivity extends Activity {
         handleList.value(Store.handlePos(this));
         autoSwitch.setChecked(Store.autoSend(this));
         modeList.value(Store.openMode(this));
+        splitSide.setVisibility(Store.openMode(this) == 2 ? View.VISIBLE : View.GONE);
         keepSwitch.setChecked(Store.keepSameChat(this));
         trModeList.value(Store.translateMode(this).equals("ai") ? 1 : 0);
         for (AiTarget t : AiTarget.values()) {

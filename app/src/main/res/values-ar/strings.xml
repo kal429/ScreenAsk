@@ -192,4 +192,7 @@
     <string name="setup_notify_body">يرسل التطبيق إشعارًا فقط عند صدور إصدار جديد.</string>
     <string name="setup_notify_ok">الإشعارات مسموحة</string>
     <string name="setup_notify_no">الإشعارات متوقفة</string>
+    <string name="split_side">جهة تطبيق الذكاء الاصطناعي</string>
+    <string name="split_left">يسار</string>
+    <string name="split_right">يمين</string>
 </resources>

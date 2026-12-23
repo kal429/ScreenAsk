@@ -23,7 +23,7 @@ final class Pending {
     final int pick;
     final String project;
     final long lifetime;
-    /** Gemini only: its launcher opens a new chat, so open the newest chat in the sidebar first. */
+    /** The app may open on a new chat (Gemini always does): if so, open the newest chat in the sidebar first. */
     final boolean openLatest;
     final long createdAt = SystemClock.elapsedRealtime();
 
@@ -31,6 +31,7 @@ final class Pending {
     boolean opened;
     boolean drawerTried;
     long openStartedAt;
+    long emptySince;
     boolean pasted;
     int sendTries;
     boolean keyboardOff;
