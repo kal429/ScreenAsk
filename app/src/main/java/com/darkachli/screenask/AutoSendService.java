@@ -106,8 +106,8 @@ public class AutoSendService extends AccessibilityService {
         AutoSendService s = instance;
         Pending p = Pending.get();
         if (s == null || p == null) return;
-        if (!p.opened) s.schedule(700); // an app that is already in front may send no event
-        if (!p.pressSend) return;
+        if (!p.opened || p.needsPaste) s.schedule(700); // an app that is already in front may send no event
+        if (!p.pressSend && !p.needsPaste) return; // pasting needs the message box, which a keyboard can cover
         p.keyboardOff = true;
         s.keyboardOff();
     }
@@ -115,11 +115,12 @@ public class AutoSendService extends AccessibilityService {
     /** Ends the current send; the keyboard is allowed again a moment later, once the app has settled. */
     private void finishPending(Pending p, AccessibilityNodeInfo field) {
         Pending.clear();
-        if (p != null && p.needsPaste && p.pasted) Dispatcher.clearClipboard(this);
+        if (p != null && p.needsPaste && p.pasted && !p.pasteLost) Dispatcher.clearClipboard(this);
         if (p != null && p.keyboardOff) {
-            if (field != null) field.performAction(AccessibilityNodeInfo.ACTION_CLEAR_FOCUS);
+            // After a send the keyboard should stay away; otherwise the user is about to write.
+            if (p.pressSend && field != null) field.performAction(AccessibilityNodeInfo.ACTION_CLEAR_FOCUS);
             handler.removeCallbacks(keyboardBack);
-            handler.postDelayed(keyboardBack, 3000);
+            handler.postDelayed(keyboardBack, p.pressSend ? 3000 : 300);
         }
     }
 
@@ -169,7 +170,8 @@ public class AutoSendService extends AccessibilityService {
                 } else if (r == Dispatcher.SAME_COPIED) {
                     Toast.makeText(this, R.string.t_copied, Toast.LENGTH_LONG).show();
                 } else {
-                    Toast.makeText(this, getString(R.string.t_quick_sent, t.label), Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, getString(Store.autoSend(this) ? R.string.t_quick_sent : R.string.t_quick_attached,
+                            t.label), Toast.LENGTH_SHORT).show();
                 }
             });
         }).start();
@@ -454,7 +456,7 @@ public class AutoSendService extends AccessibilityService {
             schedule(700);
             return;
         }
-        if (p.pressSend && !p.keyboardOff) {
+        if ((p.pressSend || p.needsPaste) && !p.keyboardOff) {
             p.keyboardOff = true;
             keyboardOff();
         }
@@ -463,9 +465,11 @@ public class AutoSendService extends AccessibilityService {
         if (!p.picked) {
             // Claude's "Send to" sheet is open when its "New session" row is visible. Newer Claude versions
             // put the image straight into a new chat and only show a small "Send to" button instead.
-            boolean sheet = hasText(root, NEW_SESSION_LABELS);
+            AccessibilityNodeInfo newChat = findNewChatRow(root);
+            boolean sheet = newChat != null || hasText(root, NEW_SESSION_LABELS);
             AccessibilityNodeInfo target = !sheet ? null
-                    : p.pick == 2 ? findProjectChat(root, p.project) : findLabel(root, NEW_SESSION_LABELS);
+                    : p.pick == 2 ? findProjectChat(root, p.project)
+                    : newChat != null ? newChat : findLabel(root, NEW_SESSION_LABELS);
             if (target != null && target.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
                 p.picked = true;
                 schedule(1500);
@@ -481,7 +485,7 @@ public class AutoSendService extends AccessibilityService {
                 }
             }
             // No sheet: the image is already in a new chat; carry on once the message box is there.
-            if (!sheet && p.age() > 2000 && findEditable(root) != null && (p.pick != 2 || p.sheetOpened && p.age() > 6000)) {
+            if (!sheet && p.age() > 2000 && (findEditable(root) != null || hasAttachment(root)) && (p.pick != 2 || p.sheetOpened && p.age() > 6000)) {
                 p.picked = true;
             } else {
                 schedule(700);
@@ -544,12 +548,26 @@ public class AutoSendService extends AccessibilityService {
                 schedule(700);
                 return;
             }
+            p.attachedBefore = attachments(root);
             field.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
             field.performAction(AccessibilityNodeInfo.ACTION_CLICK);
             field.performAction(AccessibilityNodeInfo.ACTION_PASTE);
             p.pasted = true;
-            schedule(2500); // give the app time to attach the image
+            p.pastedAt = p.age();
+            schedule(700);
             return;
+        }
+        // Give the app time to attach the image: until it shows, or a few seconds if it cannot be told.
+        if (p.needsPaste && !p.attached) {
+            String now = attachments(root);
+            p.attached = !now.isEmpty() && !now.equals(p.attachedBefore);
+            if (!p.attached && p.age() - p.pastedAt < 4000) {
+                schedule(500);
+                return;
+            }
+            Log.d(TAG, "attached=" + p.attached + " after " + (p.age() - p.pastedAt));
+            if (!p.attached) p.pasteLost = true; // keep the image in the clipboard for the user
+            p.attached = true;
         }
 
         // 3. Caption: type it unless the app already put it in the box.
@@ -571,6 +589,10 @@ public class AutoSendService extends AccessibilityService {
         }
 
         if (!p.pressSend) {
+            if (p.needsPaste && !hasAttachment(root)) {
+                p.pasteLost = true; // leave the image in the clipboard and say how to paste it
+                Toast.makeText(this, R.string.t_copied, Toast.LENGTH_LONG).show();
+            }
             finishPending(p, field);
             return;
         }
@@ -635,7 +657,9 @@ public class AutoSendService extends AccessibilityService {
             }
         }
         Store.setDiagnostics(this, sb.toString());
-        if (p.pressSend || !p.picked) {
+        if (p.needsPaste && !p.pasted && !p.pressSend) {
+            Toast.makeText(this, R.string.t_copied, Toast.LENGTH_LONG).show();
+        } else if (p.pressSend || !p.picked) {
             Toast.makeText(this, getString(R.string.t_autosend_failed, p.label), Toast.LENGTH_LONG).show();
         }
     }
@@ -727,6 +751,12 @@ public class AutoSendService extends AccessibilityService {
     };
 
     private static boolean hasAttachment(AccessibilityNodeInfo root) {
+        return !attachments(root).isEmpty();
+    }
+
+    /** The labels of the images in the message box, one after the other; empty if there are none. */
+    private static String attachments(AccessibilityNodeInfo root) {
+        StringBuilder found = new StringBuilder();
         ArrayDeque<AccessibilityNodeInfo> queue = new ArrayDeque<>();
         queue.add(root);
         while (!queue.isEmpty()) {
@@ -734,7 +764,16 @@ public class AutoSendService extends AccessibilityService {
             if (n.isVisibleToUser()) {
                 String d = norm(n.getContentDescription());
                 if (!d.isEmpty() && !d.equals("قائمة المرفقات")) {
-                    for (String w : ATTACHMENT_WORDS) if (d.contains(w)) return true;
+                    // Claude names the image on its remove button: "Remove screen_123.png", in any language.
+                    if (d.indexOf("screen_") > 0 || d.startsWith("screen_") && !d.endsWith(".png")) {
+                        found.append(d).append('\n');
+                        continue;
+                    }
+                    for (String w : ATTACHMENT_WORDS) {
+                        if (!d.contains(w)) continue;
+                        found.append(d).append('\n');
+                        break;
+                    }
                 }
             }
             for (int i = 0; i < n.getChildCount(); i++) {
@@ -742,7 +781,7 @@ public class AutoSendService extends AccessibilityService {
                 if (ch != null) queue.add(ch);
             }
         }
-        return false;
+        return found.toString();
     }
 
     private static AccessibilityNodeInfo clickableSelfOrParent(AccessibilityNodeInfo n) {
@@ -793,6 +832,26 @@ public class AutoSendService extends AccessibilityService {
             }
         }
         return null;
+    }
+
+    /**
+     * The "New chat" row of the share sheet of Claude from December 2026, told in any language by its layout:
+     * tabs at the top (Recents, Code), the name of the shared image, a search box, and right under it the row.
+     * Null if that sheet is not open.
+     */
+    private static AccessibilityNodeInfo findNewChatRow(AccessibilityNodeInfo root) {
+        List<AccessibilityNodeInfo> all = new ArrayList<>();
+        preorder(root, all);
+        boolean tabs = false, image = false, search = false;
+        AccessibilityNodeInfo row = null;
+        for (AccessibilityNodeInfo n : all) {
+            if (!n.isVisibleToUser()) continue;
+            if ("android.widget.RadioButton".contentEquals(n.getClassName() == null ? "" : n.getClassName())) tabs = true;
+            if (norm(n.getText()).startsWith("screen_")) image = true; // the name Dispatcher gives the file
+            if (n.isEditable()) search = true;
+            else if (search && row == null && n.isClickable()) row = n;
+        }
+        return tabs && image ? row : null;
     }
 
     /**

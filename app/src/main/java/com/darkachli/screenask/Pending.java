@@ -33,6 +33,11 @@ final class Pending {
     long openStartedAt;
     long emptySince;
     boolean pasted;
+    long pastedAt;
+    /** The images in the message box before pasting, and whether another one has appeared since. */
+    String attachedBefore = "";
+    boolean attached;
+    boolean pasteLost;
     int sendTries;
     boolean keyboardOff;
     boolean sheetOpened;

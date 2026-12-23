@@ -250,7 +250,7 @@ public class SetupActivity extends Activity {
         add(Ui.headline(this, getString(R.string.setup_mode_title)));
         add(Ui.body(this, getString(R.string.setup_mode_body)));
         View side = sidePicker(this);
-        side.setVisibility(Store.openMode(this) == 2 ? View.VISIBLE : View.GONE);
+        side.setVisibility(Dispatcher.sideChoice(this) ? View.VISIBLE : View.GONE);
         add(new Ui.Options(this, false)
                 .add(1, getString(R.string.setup_mode_popup), getString(R.string.setup_mode_popup_desc))
                 .add(0, getString(R.string.setup_mode_full), getString(R.string.setup_mode_full_desc))
@@ -258,7 +258,7 @@ public class SetupActivity extends Activity {
                 .value(Store.openMode(this))
                 .onPick(m -> {
                     Store.setOpenMode(this, m);
-                    side.setVisibility(m == 2 ? View.VISIBLE : View.GONE);
+                    side.setVisibility(Dispatcher.sideChoice(this) ? View.VISIBLE : View.GONE);
                 }));
         add(side);
     }

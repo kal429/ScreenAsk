@@ -17,7 +17,8 @@ final class Dispatcher {
 
     static final int NEW_CHAT = 0;     // shared into a new chat
     static final int SAME_AUTO = 1;    // app reopened, auto-send pastes and sends
-    static final int SAME_COPIED = 2;  // app reopened, user pastes the image
+    static final int SAME_COPIED = 2;  // app reopened, user pastes the image (the service is off)
+    static final int SAME_PASTED = 4;  // app reopened, the service pastes the image and the user sends it
     static final int APP_MISSING = 3;
 
     private static final long KEEP_MS = 60 * 60 * 1000L;
@@ -72,6 +73,11 @@ final class Dispatcher {
     static boolean honorStyle() {
         String m = android.os.Build.MANUFACTURER;
         return m != null && (m.equalsIgnoreCase("HONOR") || m.equalsIgnoreCase("HUAWEI"));
+    }
+
+    /** Whether the user can choose the half for the AI app: Honor and Huawei place it by themselves. */
+    static boolean sideChoice(Context c) {
+        return Store.split(c) && !honorStyle();
     }
 
     static int floatingMode() {
@@ -218,10 +224,10 @@ final class Dispatcher {
             AutoSendService.beginAutoSend();
             return SAME_AUTO;
         }
-        if (service && (!text.isEmpty() || openLatest)) {
-            Pending.set(t, false, false, text, 0, "", Pending.LIFETIME_MS, openLatest);
-            AutoSendService.beginAutoSend();
-        }
-        return SAME_COPIED;
+        if (!service) return SAME_COPIED;
+        // Not sent for the user, but put into the message box all the same: they add their words and press Send.
+        Pending.set(t, true, false, text, 0, "", Pending.LIFETIME_MS, openLatest);
+        AutoSendService.beginAutoSend();
+        return SAME_PASTED;
     }
 }

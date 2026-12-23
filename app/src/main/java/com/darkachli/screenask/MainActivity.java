@@ -184,7 +184,7 @@ public class MainActivity extends Activity {
                 .add(2, getString(R.string.setup_mode_split), getString(R.string.setup_mode_split_desc))
                 .onPick(m -> {
                     Store.setOpenMode(this, m);
-                    splitSide.setVisibility(m == 2 ? View.VISIBLE : View.GONE);
+                    splitSide.setVisibility(Dispatcher.sideChoice(this) ? View.VISIBLE : View.GONE);
                 });
         c.addView(modeList, topGap(12));
         splitSide = SetupActivity.sidePicker(this);
@@ -324,7 +324,7 @@ public class MainActivity extends Activity {
         handleList.value(Store.handlePos(this));
         autoSwitch.setChecked(Store.autoSend(this));
         modeList.value(Store.openMode(this));
-        splitSide.setVisibility(Store.openMode(this) == 2 ? View.VISIBLE : View.GONE);
+        splitSide.setVisibility(Dispatcher.sideChoice(this) ? View.VISIBLE : View.GONE);
         keepSwitch.setChecked(Store.keepSameChat(this));
         trModeList.value(Store.translateMode(this).equals("ai") ? 1 : 0);
         for (AiTarget t : AiTarget.values()) {
