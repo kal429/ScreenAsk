@@ -294,6 +294,12 @@ final class MathGuard {
         return ARABIC.matcher(sb).find() ? RLM + sb.toString() : sb.toString();
     }
 
+    /** Whether a translation says anything new; if not, the screen is better left as it is. */
+    static boolean changed(String text, String translated, boolean rtl) {
+        if (rtl) return ARABIC.matcher(translated).find();
+        return !text.replaceAll("[^\\p{L}\\d]", "").equalsIgnoreCase(translated.replaceAll("[^\\p{L}\\d]", ""));
+    }
+
     /** Without the invisible direction marks, for copying. */
     static String clean(String s) {
         return s.replaceAll("[\u2066\u2069\u200E\u200F]", "");

@@ -557,6 +557,8 @@ public class TranslateActivity extends Activity {
                             Task<String> t = tasks.get(k);
                             Block b = blocks.get(k);
                             b.translated = t.isSuccessful() ? t.getResult() : null;
+                            // Nothing came out of it, as with Arabic text, which the reader takes for Latin letters.
+                            if (b.translated != null && !MathGuard.changed(b.text, b.translated, rtl)) b.translated = null;
                             b.layout = null;
                         }
                         showOriginal = false;
