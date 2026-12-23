@@ -283,7 +283,7 @@ public class SetupActivity extends Activity {
         group.addOnButtonCheckedListener((g, id, checked) -> {
             if (checked) Store.setAiOnRight(a, id == right.getId());
         });
-        box.addView(group);
+        box.addView(group, Ui.wrap()); // under its title, on the right in Arabic
         return box;
     }
 
