@@ -28,8 +28,8 @@ import java.util.List;
  * - Tap: opens the full ScreenAsk screen (box selection).
  * - Double tap: tucks it away as a thin line (tap the line to bring it back), e.g. to watch a video.
  * - Drag out of it: Claude / Gemini / ChatGPT appear; release on one to send the whole screen to it at once.
- * - Long-press: move it along its edge, or drop it on "Hide" to tuck it away as a thin line (tap the line
- *   to bring it back).
+ * - Long-press: move it along its edge, or drag it to the X in the middle of the screen to take it off the
+ *   screen altogether (the switch in the settings brings it back).
  * It also steps aside by itself while an app is full screen (a video, a game), and while the keyboard is open.
  */
 final class QuickHandle {
@@ -140,7 +140,7 @@ final class QuickHandle {
                 PixelFormat.TRANSLUCENT);
         place(lp);
         handle.setOnTouchListener(this::onTouch);
-        // The "Hide" layer goes in first, so it lies under the tab while the tab is being moved.
+        // The layer with the X goes in first, so it lies under the tab while the tab is being moved.
         drop = new DropView(ctx);
         drop.setVisibility(View.GONE);
         wm.addView(drop, new WindowManager.LayoutParams(
@@ -215,6 +215,14 @@ final class QuickHandle {
     /** The screen size, for the service to judge window sizes against. */
     int[] screenSize() {
         return screen();
+    }
+
+    /** Dropped on the X: no tab and no line any more, until it is switched on again in the settings. */
+    private void takeOff() {
+        handle.setVisibility(View.GONE);
+        Store.setHandleEnabled(ctx, false);
+        android.widget.Toast.makeText(ctx, R.string.handle_gone, android.widget.Toast.LENGTH_LONG).show();
+        main.post(this::update); // not from inside the tab's own touch
     }
 
     private void setHidden(boolean h) {
@@ -326,12 +334,20 @@ final class QuickHandle {
 
     // ---------- Moving and hiding ----------
 
-    /** While moving: the tab slides along its edge under the finger; the "Hide" circle lights up when reached. */
+    /**
+     * While moving: the tab slides along its edge under the finger, and comes off the edge when the finger goes
+     * well into the screen. The X lights up when reached.
+     */
     private void follow(float rx, float ry) {
         WindowManager.LayoutParams lp = (WindowManager.LayoutParams) handle.getLayoutParams();
         int[] s = screen();
-        if (pos == POS_BOTTOM) lp.x = Math.max(0, Math.min(s[0] - lp.width, Math.round(rx - lp.width / 2f)));
-        else lp.y = Math.max(0, Math.min(s[1] - lp.height, Math.round(ry - lp.height / 2f)));
+        if (pos == POS_BOTTOM) {
+            lp.x = Math.max(0, Math.min(s[0] - lp.width, Math.round(rx - lp.width / 2f)));
+            lp.y = px(22) + offEdge(s[1] - ry - px(22) - lp.height / 2f);
+        } else {
+            lp.y = Math.max(0, Math.min(s[1] - lp.height, Math.round(ry - lp.height / 2f)));
+            lp.x = offEdge((pos == POS_RIGHT ? s[0] - rx : rx) - lp.width / 2f);
+        }
         wm.updateViewLayout(handle, lp);
         boolean over = drop != null && drop.isOver(rx, ry);
         if (over != overHide) {
@@ -340,6 +356,11 @@ final class QuickHandle {
             handle.setAlpha(over ? 0.4f : 1f);
             if (drop != null) drop.invalidate();
         }
+    }
+
+    /** Sticks to the edge for the first 40 dp, so sliding along it stays easy, then catches up with the finger. */
+    private int offEdge(float finger) {
+        return Math.round(Math.max(0, Math.min(finger, (finger - px(40)) * 1.5f)));
     }
 
     private void endMove(boolean keep) {
@@ -355,7 +376,7 @@ final class QuickHandle {
         }
         boolean hide = keep && overHide;
         overHide = false;
-        if (hide) setHidden(true);
+        if (hide) takeOff();
         else relayout();
     }
 
@@ -372,8 +393,8 @@ final class QuickHandle {
     }
 
     /**
-     * Shown while the tab is being moved: a dim layer, a hint at the top and a "Hide" circle in the middle
-     * of the screen to drop the tab on.
+     * Shown while the tab is being moved: a dim layer, a hint at the top and an X in the middle of the screen
+     * to drop the tab on.
      */
     private final class DropView extends View {
         private final Paint dim = new Paint();

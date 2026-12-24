@@ -44,6 +44,15 @@ public final class Store {
     private Store() {
     }
 
+    /** Told of every change of a setting; keep a reference to the listener. */
+    static void watch(Context c, SharedPreferences.OnSharedPreferenceChangeListener l) {
+        prefs(c).registerOnSharedPreferenceChangeListener(l);
+    }
+
+    static void unwatch(Context c, SharedPreferences.OnSharedPreferenceChangeListener l) {
+        prefs(c).unregisterOnSharedPreferenceChangeListener(l);
+    }
+
     private static SharedPreferences prefs(Context c) {
         return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
@@ -187,7 +196,8 @@ public final class Store {
     }
 
     public static void setHandleEnabled(Context c, boolean on) {
-        prefs(c).edit().putBoolean(KEY_HANDLE, on).apply();
+        // Whole again when it comes back, not as the thin line.
+        prefs(c).edit().putBoolean(KEY_HANDLE, on).putBoolean("quick_handle_hidden", false).apply();
     }
 
     /**

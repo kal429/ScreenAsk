@@ -28,17 +28,17 @@ import java.util.List;
 
 /**
  * "How to use": a small device on which a finger shows every shortcut of the "Ask AI" tab, over and over:
- * tap, drag to an AI app, drag to Translate, long-press to move, double tap to hide. Under it, the shortcut's
+ * tap, drag to an AI app, drag to Translate, long-press to move, double tap to hide, drag to the X to take off. Under it, the shortcut's
  * name and one line about it, and a chip for each shortcut. It goes on to the next one by itself until the
  * user picks one. With animations switched off in Android's settings it shows a still picture of each.
  */
 final class GuideView extends LinearLayout {
 
-    static final int TAP = 0, SEND = 1, TRANSLATE = 2, MOVE = 3, HIDE = 4, COUNT = 5;
+    static final int TAP = 0, SEND = 1, TRANSLATE = 2, MOVE = 3, HIDE = 4, REMOVE = 5, COUNT = 6;
     private static final int[] CHIPS = {R.string.guide_tap, R.string.guide_send, R.string.guide_translate,
-            R.string.guide_move, R.string.guide_hide};
+            R.string.guide_move, R.string.guide_hide, R.string.guide_remove};
     private static final int[] TITLES = {R.string.setup_how_tap_t, R.string.setup_how_send_t, R.string.setup_how_tr_t,
-            R.string.guide_move_t, R.string.guide_hide_t};
+            R.string.guide_move_t, R.string.guide_hide_t, R.string.guide_remove_t};
 
     private final Stage stage;
     private final TextView title, detail;
@@ -97,7 +97,7 @@ final class GuideView extends LinearLayout {
         title.setText(TITLES[scene]);
         detail.setText(scene == TAP ? R.string.setup_how_tap_d : scene == SEND ? R.string.setup_how_send_d
                 : scene == TRANSLATE ? (Store.calculator(c) ? R.string.setup_how_tr_d_calc : R.string.setup_how_tr_d)
-                : scene == MOVE ? R.string.guide_move_d : R.string.guide_hide_d);
+                : scene == MOVE ? R.string.guide_move_d : scene == HIDE ? R.string.guide_hide_d : R.string.guide_remove_d);
         chips[scene].setChecked(true);
         stage.play(scene);
     }
@@ -105,8 +105,8 @@ final class GuideView extends LinearLayout {
     /** The drawing. Everything is worked out from the time since the shortcut started, so any moment can be drawn. */
     static final class Stage extends View {
         /** How long each shortcut takes, and the moment that explains it best as a still picture. */
-        private static final int[] LENGTH = {5900, 4900, 4900, 5000, 5000};
-        private static final int[] STILL = {2650, 1650, 1650, 2300, 1500};
+        private static final int[] LENGTH = {5900, 4900, 4900, 5000, 5000, 4400};
+        private static final int[] STILL = {2650, 1650, 1650, 2300, 1500, 2000};
         private static final int FADE = 260;
 
         // Material's curves: things that arrive slow down, things that leave speed up.
@@ -281,6 +281,7 @@ final class GuideView extends LinearLayout {
             if (which == TAP) tap(c, t);
             else if (which == MOVE) move(c, t);
             else if (which == HIDE) hide(c, t);
+            else if (which == REMOVE) takeOff(c, t);
             else drag(c, t, which == SEND);
             if (gone > 0) {
                 c.restore();
@@ -767,20 +768,7 @@ final class GuideView extends LinearLayout {
             float shift = -far * ease(MOVE_EASE, t, 1650, 2250) + 1.9f * far * ease(MOVE_EASE, t, 2450, 3250);
             if (lifted > 0) {
                 dim(c, lifted * 0.7f);
-                // The "Hide" circle in the middle: another way to put the tab away.
-                float hx = s.centerX(), hy = s.top + 0.4f * s.height(), r = 0.1f * m * mix(0.6f, 1, lifted);
-                fill.setColor(alpha(0xFF202124, lifted));
-                c.drawCircle(hx, hy, r, fill);
-                if (close != null) {
-                    int q = Math.round(r * 0.42f);
-                    close.setBounds(Math.round(hx) - q, Math.round(hy) - q, Math.round(hx) + q, Math.round(hy) + q);
-                    close.setAlpha(Math.round(255 * lifted));
-                    close.draw(c);
-                }
-                text.setTextAlign(Paint.Align.CENTER);
-                text.setTextSize(0.07f * m);
-                text.setColor(alpha(Color.WHITE, lifted));
-                c.drawText(getContext().getString(R.string.handle_hide), hx, hy + r + 0.09f * m, text);
+                cross(c, lifted, 0);
                 arrows(c, shift, lifted);
             }
             tab(c, shift, 1 + 0.08f * lifted, 0);
@@ -790,17 +778,71 @@ final class GuideView extends LinearLayout {
                 fy = tab.centerY();
             }
             finger(c, hold(t, 620, 3500), seen * (1 - ease(OUT_EASE, t, 3650, 3900)));
-            // The time to hold it, as a ring that fills up.
+            holding(c, t);
+        }
+
+        /** The time to hold the tab, as a ring that fills up. */
+        private void holding(Canvas c, float t) {
             float wait = (t - 700) / 550f;
-            if (wait > 0 && t < 1420) {
-                float a = 1 - ease(OUT_EASE, t, 1250, 1420), r = 0.12f * m;
-                line.setStrokeWidth(2.6f * d);
-                line.setColor(alpha(0xFF3B6BD6, 0.25f * a));
-                c.drawCircle(fx, fy, r, line);
-                line.setColor(alpha(0xFF3B6BD6, a));
-                tmp.set(fx - r, fy - r, fx + r, fy + r);
-                c.drawArc(tmp, -90, 360 * Math.min(1, wait), false, line);
+            if (wait <= 0 || t >= 1420) return;
+            float a = 1 - ease(OUT_EASE, t, 1250, 1420), r = 0.12f * m;
+            line.setStrokeWidth(2.6f * d);
+            line.setColor(alpha(0xFF3B6BD6, 0.25f * a));
+            c.drawCircle(fx, fy, r, line);
+            line.setColor(alpha(0xFF3B6BD6, a));
+            tmp.set(fx - r, fy - r, fx + r, fy + r);
+            c.drawArc(tmp, -90, 360 * Math.min(1, wait), false, line);
+        }
+
+        /** The X in the middle; over (0..1): the tab is on it. */
+        private void cross(Canvas c, float a, float over) {
+            float hx = s.centerX(), hy = s.top + 0.42f * s.height(), r = 0.1f * m * mix(0.6f, 1, a) * mix(1, 1.25f, over);
+            fill.setColor(alpha(0xFF202124, a));
+            c.drawCircle(hx, hy, r, fill);
+            if (over > 0) {
+                line.setColor(alpha(Color.WHITE, a * over));
+                line.setStrokeWidth(2f * d);
+                c.drawCircle(hx, hy, r, line);
             }
+            if (close != null) {
+                int q = Math.round(r * 0.42f);
+                close.setBounds(Math.round(hx) - q, Math.round(hy) - q, Math.round(hx) + q, Math.round(hy) + q);
+                close.setAlpha(Math.round(255 * a));
+                close.draw(c);
+            }
+            text.setTextAlign(Paint.Align.CENTER);
+            text.setTextSize(0.07f * m);
+            text.setColor(alpha(Color.WHITE, a));
+            c.drawText(getContext().getString(R.string.handle_hide), hx, hy + r + 0.09f * m, text);
+        }
+
+        // ---------- Shortcut 6: long-press and drag to the X ----------
+
+        private void takeOff(Canvas c, float t) {
+            float lifted = Math.min(ease(IN_EASE, t, 1250, 1450), 1 - ease(MOVE_EASE, t, 2700, 2950));
+            float way = ease(MOVE_EASE, t, 1650, 2350), over = ease(IN_EASE, t, 2150, 2350);
+            float left = 1 - ease(OUT_EASE, t, 2600, 2800); // let go: the tab is gone
+            place(tab, 0);
+            float x = tab.centerX(), y = tab.centerY();
+            float dx = (s.centerX() - x) * way, dy = (s.top + 0.42f * s.height() - y) * way;
+            if (lifted > 0) {
+                dim(c, lifted * 0.7f);
+                cross(c, lifted, over);
+            }
+            if (left > 0) {
+                float a = left * mix(1, 0.4f, over);
+                c.saveLayerAlpha(s, Math.round(255 * a));
+                c.translate(dx, dy);
+                tab(c, 0, (1 + 0.08f * lifted) * mix(0.6f, 1, left), 0);
+                c.restore();
+            }
+            float seen = arrive(t, 620);
+            if (t > 1250) {
+                fx = x + dx;
+                fy = y + dy;
+            }
+            finger(c, hold(t, 620, 2600), seen * (1 - ease(OUT_EASE, t, 2750, 3000)));
+            holding(c, t);
         }
 
         /** Two arrow heads at the ends of the tab, showing which way it slides. */

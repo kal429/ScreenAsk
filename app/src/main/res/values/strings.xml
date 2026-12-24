@@ -181,8 +181,12 @@
     <string name="tl_close">Close</string>
     <string name="calc_on">Calculator</string>
     <string name="calc_on_desc">A scientific calculator in the “Ask AI” tab and the full-screen menu.</string>
-    <string name="handle_hide">Hide</string>
-    <string name="handle_move_hint">Slide along the edge, or drop on Hide</string>
+    <string name="handle_hide">Remove</string>
+    <string name="handle_move_hint">Slide along the edge, or drop on ✕</string>
+    <string name="handle_gone">Tab removed. To bring it back, open ScreenAsk and turn on “Show the tab”.</string>
+    <string name="guide_remove">Drag to ✕</string>
+    <string name="guide_remove_t">Remove the tab completely</string>
+    <string name="guide_remove_d">Long-press the tab and drag it to the ✕ in the middle. To bring it back, turn on “Show the tab” in the settings.</string>
     <string name="guide_title">The tab’s shortcuts</string>
     <string name="guide_tap">Tap</string>
     <string name="guide_send">Drag to an app</string>
@@ -193,7 +197,7 @@
     <string name="guide_move_d">Long-press the tab, then slide it along the edge. To the other edges: in the settings.</string>
     <string name="guide_hide_t">Hide the tab</string>
     <string name="guide_hide_d">Double-tap the tab and only a thin line stays. Tap the line to bring it back.</string>
-    <string name="handle_tips">Long-press the tab to slide it along the edge. Double-tap it to hide it: a thin line stays, tap the line to bring the tab back. It also hides by itself while a video or game is full screen.</string>
+    <string name="handle_tips">Long-press the tab to slide it along the edge. Double-tap it to hide it: a thin line stays, tap the line to bring the tab back. To remove it completely, long-press it and drag it to the ✕ in the middle of the screen; “Show the tab” in these settings brings it back. It also hides by itself while a video or game is full screen.</string>
     <string name="update_channel">New versions</string>
     <string name="update_title">A new version of ScreenAsk is out</string>
     <string name="update_text">Version %1$s is ready. Tap to download it.</string>

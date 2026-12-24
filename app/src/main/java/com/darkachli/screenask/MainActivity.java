@@ -71,6 +71,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         if (a11yStatus != null) refresh();
+        Store.watch(this, tabWatch);
         if (oldButton != null) oldButton.setVisibility(hasOldButton(this) ? View.VISIBLE : View.GONE);
     }
 
@@ -95,8 +96,17 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        Store.unwatch(this, tabWatch);
         saveProject();
     }
+
+    /** The tab can be taken off the screen while this page is open: the switch follows. */
+    private final android.content.SharedPreferences.OnSharedPreferenceChangeListener tabWatch = (p, key) -> {
+        if (handleSwitch == null || handleSwitch.isChecked() == Store.handleEnabled(this)) return;
+        refreshing = true;
+        handleSwitch.setChecked(Store.handleEnabled(this));
+        refreshing = false;
+    };
 
     private int dp(int v) {
         return Ui.dp(this, v);
