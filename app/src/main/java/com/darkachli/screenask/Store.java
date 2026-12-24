@@ -104,6 +104,15 @@ public final class Store {
         return prefs(c).getBoolean(KEY_SETUP, false);
     }
 
+    /** The page of the setup the user was on, to go on from there after leaving it halfway. */
+    static int setupStep(Context c) {
+        return prefs(c).getInt("setup_step", 0);
+    }
+
+    static void setSetupStep(Context c, int step) {
+        prefs(c).edit().putInt("setup_step", step).apply();
+    }
+
     public static void setSetupDone(Context c, boolean done) {
         prefs(c).edit().putBoolean(KEY_SETUP, done).apply();
     }

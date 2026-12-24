@@ -76,6 +76,8 @@ public class SetupActivity extends Activity {
         if (state != null) {
             step = state.getInt("step", 0);
             asked = state.getBoolean("asked");
+        } else if (!Store.setupDone(this)) {
+            step = Math.max(0, Math.min(STEPS - 1, Store.setupStep(this))); // left halfway: go on from there
         }
 
         LinearLayout root = Ui.column(this);
@@ -146,9 +148,17 @@ public class SetupActivity extends Activity {
         if (packTranslator != null) packTranslator.close();
     }
 
+    /** The device's own Back goes one page back, like the button on the page; it leaves only from the first one. */
+    @Override
+    public void onBackPressed() {
+        if (step > 0) go(step - 1);
+        else super.onBackPressed();
+    }
+
     private void go(int s) {
         saveProject();
         step = Math.max(0, Math.min(STEPS - 1, s));
+        Store.setSetupStep(this, step);
         show();
     }
 
