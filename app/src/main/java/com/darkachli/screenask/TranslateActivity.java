@@ -293,9 +293,12 @@ public class TranslateActivity extends Activity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        run++; // whatever still comes in, such as the end of a language pack's download, is for nobody now
+        main.removeCallbacksAndMessages(null);
         if (recognizer != null) recognizer.close();
         if (identifier != null) identifier.close();
         if (translator != null) translator.close();
+        translator = null;
     }
 
     private GradientDrawable pill(int color) {
@@ -463,6 +466,7 @@ public class TranslateActivity extends Activity {
         recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
         recognizer.process(InputImage.fromBitmap(shot, 0))
                 .addOnSuccessListener(result -> {
+                    if (isDestroyed()) return;
                     List<String> all = new ArrayList<>();
                     for (Text.TextBlock tb : result.getTextBlocks()) for (Text.Line line : tb.getLines()) all.add(line.getText());
                     symbols = MathGuard.symbols(all);
