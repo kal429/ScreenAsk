@@ -305,8 +305,8 @@ footer .wrap { padding-block: 28px 40px; display: flex; flex-wrap: wrap; justify
       <ul class="gestures">
         <li><span class="g" data-i18n="g1g">اسحب</span><b data-i18n="g1t">أرسل الشاشة كاملة</b><span class="d" data-i18n="g1d">اسحب من اللسان وأفلِت على Claude أو Gemini أو ChatGPT.</span></li>
         <li><span class="g" data-i18n="g2g">اضغط</span><b data-i18n="g2t">أرسل جزءًا منها</b><span class="d" data-i18n="g2d">ارسم مربعًا حول ما يهمك، ثم اختر التطبيق.</span></li>
-        <li><span class="g" data-i18n="g3g">اضغط مطولًا</span><b data-i18n="g3t">حرّك اللسان</b><span class="d" data-i18n="g3d">مرّره على طول الحافة، أو أفلِته على «إخفاء».</span></li>
-        <li><span class="g" data-i18n="g4g">اضغط مرتين</span><b data-i18n="g4t">أخفِه مؤقتًا</b><span class="d" data-i18n="g4d">يبقى خط رفيع، اضغط عليه ليعود اللسان. ويختفي وحده أثناء الفيديو بملء الشاشة.</span></li>
+        <li><span class="g" data-i18n="g3g">اضغط مطولًا</span><b data-i18n="g3t">حرّك اللسان</b><span class="d" data-i18n="g3d">مرّره على طول الحافة، أو اسحبه إلى ✕ لإزالته تمامًا.</span></li>
+        <li><span class="g" data-i18n="g4g">اضغط مرتين</span><b data-i18n="g4t">أخفِه مؤقتًا</b><span class="d" data-i18n="g4d">يبقى خط رفيع، اضغط عليه ليعود اللسان. وأثناء الفيديو بملء الشاشة يصبح باهتًا وحده.</span></li>
       </ul>
 
       <div class="gtabs" role="tablist" aria-label="App screens">
@@ -356,7 +356,7 @@ footer .wrap { padding-block: 28px 40px; display: flex; flex-wrap: wrap; justify
         <li><h3 data-i18n="f1h">يرسل عنك</h3><p data-i18n="f1p">يلصق الصورة ويضغط «إرسال» في Claude أو Gemini أو ChatGPT. ويمكنه إبقاء ما ترسله طوال اليوم في محادثة واحدة، فيتذكّر الذكاء الاصطناعي ما سبق.</p></li>
         <li><h3 data-i18n="f2h">يترجم الشاشة في مكانها</h3><p data-i18n="f2p">مثل Google Lens، على الجهاز نفسه وبلا إنترنت بعد تنزيل حزمة اللغة. وللعربية والكتابة اليدوية يرسل الشاشة إلى الذكاء الاصطناعي ليترجمها.</p></li>
         <li><h3 data-i18n="f3h">آلة حاسبة علمية</h3><p data-i18n="f3p">بأزرار الآلة الحاسبة المعروفة fx-991ES PLUS وطريقة كتابتها: الكسور والجذور كما تُكتب على الورق، والمصفوفات والمعادلات والأعداد المركبة والثوابت. تفتح بجانب ما تقرؤه.</p></li>
-        <li><h3 data-i18n="f4h">لا يزعجك</h3><p data-i18n="f4p">يختفي اللسان أثناء الفيديو والألعاب بملء الشاشة ثم يعود، ويمكنك إخفاؤه بضغطتين أو نقله على طول الحافة. ولا يلتقط الشاشة إلا حين تستخدمه.</p></li>
+        <li><h3 data-i18n="f4h">لا يزعجك</h3><p data-i18n="f4p">يصبح اللسان باهتًا أثناء الفيديو والألعاب بملء الشاشة، ويمكنك إخفاؤه بضغطتين أو نقله على طول الحافة أو إزالته بسحبه إلى ✕. ولا يلتقط الشاشة إلا حين تستخدمه.</p></li>
       </ul>
     </div>
   </section>
@@ -404,8 +404,8 @@ footer .wrap { padding-block: 28px 40px; display: flex; flex-wrap: wrap; justify
       howSub: "The “Ask AI” tab sits on the edge of the screen, over any app. Four moves are all there is:",
       g1g: "Drag", g1t: "Send the whole screen", g1d: "Drag from the tab and let go on Claude, Gemini or ChatGPT.",
       g2g: "Tap", g2t: "Send part of it", g2d: "Draw a box around what matters, then pick the app.",
-      g3g: "Long-press", g3t: "Move the tab", g3d: "Slide it along the edge, or drop it on Hide.",
-      g4g: "Double-tap", g4t: "Tuck it away", g4d: "A thin line stays; tap it to bring the tab back. It also hides by itself during full-screen video.",
+      g3g: "Long-press", g3t: "Move the tab", g3d: "Slide it along the edge, or drag it to the ✕ to remove it.",
+      g4g: "Double-tap", g4t: "Tuck it away", g4d: "A thin line stays; tap it to bring the tab back. It fades by itself during full-screen video.",
       sTab: "The tab", sDrag: "Pick an app", sSelect: "Part of the screen", sTranslate: "Translate",
       sCalc: "Calculator", sMove: "Move the tab", sSettings: "Settings",
       gPrev: "Previous", gNext: "Next",
@@ -423,7 +423,7 @@ footer .wrap { padding-block: 28px 40px; display: flex; flex-wrap: wrap; justify
       f1h: "Sends it for you", f1p: "It pastes the image and presses Send in Claude, Gemini or ChatGPT. It can keep everything you send in one chat all day, so the AI remembers what came before.",
       f2h: "Translates the screen in place", f2p: "Like Google Lens, on the device, and offline once the language pack is downloaded. For Arabic and handwriting it sends the screen to the AI to translate.",
       f3h: "A scientific calculator", f3p: "With the keys and the way of writing of the familiar fx-991ES PLUS: fractions and roots as you write them on paper, matrices, equations, complex numbers and constants. It opens beside what you are reading.",
-      f4h: "Stays out of the way", f4p: "The tab hides during full-screen video and games and comes back after. Double-tap to hide it, or slide it along the edge. It only captures the screen when you use it.",
+      f4h: "Stays out of the way", f4p: "The tab fades during full-screen video and games. Double-tap to hide it, slide it along the edge, or drag it to the ✕ to remove it. It only captures the screen when you use it.",
       supH: "Support the project",
       supP: "ScreenAsk is free and always will be. If it saves you time, you can support it with STC Bank (STC Pay) on this number, or scan the code with the STC Bank app.",
       foot: "An independent project, not affiliated with Anthropic, Google or OpenAI. MIT License.",
@@ -439,7 +439,7 @@ footer .wrap { padding-block: 28px 40px; display: flex; flex-wrap: wrap; justify
       select: "<b>اضغط على اللسان.</b> ارسم مربعًا حول السؤال، ثم اختر التطبيق.",
       translate: "<b>اسحب إلى «ترجمة».</b> يُترجَم النص في مكانه على الشاشة، ويُكتشف لغته وحده. اضغط فقرة لنسخها.",
       calc: "<b>اسحب إلى «حاسبة».</b> آلة حاسبة علمية تفتح بجانب المسألة، وتكتب الكسور والجذور كما على الورق.",
-      move: "<b>اضغط مطولًا على اللسان.</b> مرّره إلى أعلى أو أسفل على الحافة، أو أفلِته على «إخفاء».",
+      move: "<b>اضغط مطولًا على اللسان.</b> مرّره إلى أعلى أو أسفل على الحافة، أو اسحبه إلى ✕ لإزالته تمامًا.",
       settings: "<b>الإعدادات.</b> مكان اللسان، والتطبيقات التي تظهر، وطريقة الإرسال والترجمة، ولغة التطبيق."
     },
     en: {
@@ -448,13 +448,13 @@ footer .wrap { padding-block: 28px 40px; display: flex; flex-wrap: wrap; justify
       select: "<b>Tap the tab.</b> Draw a box around the question, then pick the app.",
       translate: "<b>Drag to Translate.</b> The text is translated in place on the screen, and its language is detected for you. Tap a paragraph to copy it.",
       calc: "<b>Drag to Calc.</b> A scientific calculator opens beside the problem, and writes fractions and roots as on paper.",
-      move: "<b>Long-press the tab.</b> Slide it up or down the edge, or drop it on Hide.",
+      move: "<b>Long-press the tab.</b> Slide it up or down the edge, or drag it to the ✕ to remove it.",
       settings: "<b>Settings.</b> Where the tab sits, which apps appear, how sending and translation work, and the app’s language."
     }
   };
   var ALT = {
-    ar: { tab: "لسان Ask AI على طرف الشاشة", drag: "التطبيقات حول الإصبع أثناء السحب", select: "مربع حول جزء من الشاشة", translate: "نص مترجم في مكانه", calc: "الآلة الحاسبة بجانب صفحة", move: "تحريك اللسان وزر الإخفاء", settings: "شاشة الإعدادات" },
-    en: { tab: "The Ask AI tab on the edge of the screen", drag: "Apps around the finger while dragging", select: "A box around part of the screen", translate: "Text translated in place", calc: "The calculator beside a page", move: "Moving the tab, with the Hide button", settings: "The settings screen" }
+    ar: { tab: "لسان Ask AI على طرف الشاشة", drag: "التطبيقات حول الإصبع أثناء السحب", select: "مربع حول جزء من الشاشة", translate: "نص مترجم في مكانه", calc: "الآلة الحاسبة بجانب صفحة", move: "تحريك اللسان وعلامة ✕ لإزالته", settings: "شاشة الإعدادات" },
+    en: { tab: "The Ask AI tab on the edge of the screen", drag: "Apps around the finger while dragging", select: "A box around part of the screen", translate: "Text translated in place", calc: "The calculator beside a page", move: "Moving the tab, with the ✕ that removes it", settings: "The settings screen" }
   };
   var shot = 0;
 
