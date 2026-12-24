@@ -197,7 +197,7 @@
     <string name="guide_move_d">Long-press the tab, then slide it along the edge. To the other edges: in the settings.</string>
     <string name="guide_hide_t">Hide the tab</string>
     <string name="guide_hide_d">Double-tap the tab and only a thin line stays. Tap the line to bring it back.</string>
-    <string name="handle_tips">Long-press the tab to slide it along the edge. Double-tap it to hide it: a thin line stays, tap the line to bring the tab back. To remove it completely, long-press it and drag it to the ✕ in the middle of the screen; “Show the tab” in these settings brings it back. It also hides by itself while a video or game is full screen.</string>
+    <string name="handle_tips">Long-press the tab to slide it along the edge. Double-tap it to hide it: a thin line stays, tap the line to bring the tab back. To remove it completely, long-press it and drag it to the ✕ in the middle of the screen; “Show the tab” in these settings brings it back. During a full-screen video or game it only fades, so you can still take a screenshot.</string>
     <string name="update_channel">New versions</string>
     <string name="update_title">A new version of ScreenAsk is out</string>
     <string name="update_text">Version %1$s is ready. Tap to download it.</string>

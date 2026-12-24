@@ -279,6 +279,8 @@ public class AutoSendService extends AccessibilityService {
             if (quick == null) return;
             // The bottom handle would sit on the keyboard's space bar: hide it while a keyboard is open.
             boolean ime = false;
+            // Android tells the service only about the AI apps, so its own copy of the window list goes stale.
+            if (Pending.get() == null) forgetOldWindows();
             java.util.List<android.view.accessibility.AccessibilityWindowInfo> windows = getWindows();
             if (quick.isBottom()) {
                 for (android.view.accessibility.AccessibilityWindowInfo w : windows) {
@@ -295,7 +297,7 @@ public class AutoSendService extends AccessibilityService {
                     }
                 }
             }
-            quick.tick(ime, CaptureActivity.isShowing(), locked() || fullScreen(windows));
+            quick.tick(ime, CaptureActivity.isShowing() || locked(), fullScreen(windows));
             if (ime != lastIme) {
                 lastIme = ime;
                 Log.d(TAG, "keyboard on screen=" + ime);
@@ -324,7 +326,7 @@ public class AutoSendService extends AccessibilityService {
 
     /**
      * True while the app in front is full screen (a video, a game): the status bar's window is gone from the
-     * top of the screen. Also true while the notification shade is pulled down, where the tab is not wanted either.
+     * top of the screen. Also true while the notification shade is pulled down.
      */
     private boolean fullScreen(java.util.List<android.view.accessibility.AccessibilityWindowInfo> windows) {
         if (windows == null || windows.isEmpty()) return false;

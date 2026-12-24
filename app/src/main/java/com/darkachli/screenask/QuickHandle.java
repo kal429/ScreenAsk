@@ -30,7 +30,8 @@ import java.util.List;
  * - Drag out of it: Claude / Gemini / ChatGPT appear; release on one to send the whole screen to it at once.
  * - Long-press: move it along its edge, or drag it to the X in the middle of the screen to take it off the
  *   screen altogether (the switch in the settings brings it back).
- * It also steps aside by itself while an app is full screen (a video, a game), and while the keyboard is open.
+ * It fades while an app is full screen (a video, a game) but stays, so that a screenshot is always at hand. It
+ * steps aside only while the keyboard is open, on the lock screen and over ScreenAsk's own screen.
  */
 final class QuickHandle {
 
@@ -202,14 +203,22 @@ final class QuickHandle {
     }
 
     /**
-     * Called often by the service: hides the handle while the keyboard is open, while ScreenAsk's own screen
-     * shows or while an app is full screen (a video, a game), and keeps it in place when the screen turns.
+     * Called often by the service: hides the handle while the keyboard is open or where it has no place, fades it
+     * while an app is full screen (a video, a game), and keeps it in place when the screen turns.
      */
-    void tick(boolean keyboard, boolean ownScreen, boolean fullScreen) {
+    void tick(boolean keyboard, boolean noPlace, boolean fullScreen) {
         if (!handleAdded || moving) return;
+        faded = fullScreen;
+        if (!touched) handle.setAlpha(restAlpha());
         int[] s = screen();
         if (s[0] != lastW || s[1] != lastH) relayout();
-        setVisible(!keyboard && !ownScreen && !fullScreen);
+        setVisible(!keyboard && !noPlace);
+    }
+
+    private boolean faded, touched;
+
+    private float restAlpha() {
+        return faded ? 0.4f : 1f;
     }
 
     /** The screen size, for the service to judge window sizes against. */
@@ -255,6 +264,8 @@ final class QuickHandle {
     private boolean onTouch(View v, MotionEvent e) {
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
+                touched = true;
+                handle.setAlpha(1f);
                 startX = e.getRawX();
                 startY = e.getRawY();
                 moved = false;
@@ -288,6 +299,7 @@ final class QuickHandle {
                 return true;
             }
             case MotionEvent.ACTION_UP:
+                touched = false; // fades again at the next tick
                 main.removeCallbacks(longPress);
                 if (hidden) {
                     // A tap on the thin line brings the tab back.
@@ -323,6 +335,7 @@ final class QuickHandle {
                 }
                 return true;
             case MotionEvent.ACTION_CANCEL:
+                touched = false;
                 main.removeCallbacks(longPress);
                 if (moving) endMove(false);
                 hidePicker();
