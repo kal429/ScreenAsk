@@ -489,7 +489,8 @@ public class AutoSendService extends AccessibilityService {
         // 1. Claude's "Send to" sheet: tap New session, or the newest chat in the chosen project.
         if (!p.picked) {
             // Claude's "Send to" sheet is open when its "New session" row is visible. Newer Claude versions
-            // put the image straight into a new chat and only show a small "Send to" button instead.
+            // put the image straight into the chat box and only show a small "Send to" button instead: in a new
+            // chat, or in the chat that was left open.
             AccessibilityNodeInfo newChat = findNewChatRow(root);
             boolean sheet = newChat != null || hasText(root, NEW_SESSION_LABELS);
             AccessibilityNodeInfo target = !sheet ? null
@@ -500,8 +501,9 @@ public class AutoSendService extends AccessibilityService {
                 schedule(1500);
                 return;
             }
-            if (!sheet && p.pick == 2 && !p.sheetOpened) {
-                // A project chat was chosen: open the sheet from the "Send to" button.
+            boolean oldChat = p.pick == 1 && p.age() > 1500 && chatOnScreen(root) == OPEN_CHAT;
+            if (!sheet && (p.pick == 2 || oldChat) && !p.sheetOpened) {
+                // A project chat was chosen, or this is not a new chat: open the sheet from the "Send to" button.
                 AccessibilityNodeInfo chip = findLabel(root, SHEET_TITLES);
                 if (chip != null && chip.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
                     p.sheetOpened = true;
@@ -510,7 +512,8 @@ public class AutoSendService extends AccessibilityService {
                 }
             }
             // No sheet: the image is already in a new chat; carry on once the message box is there.
-            if (!sheet && p.age() > 2000 && (findEditable(root) != null || hasAttachment(root)) && (p.pick != 2 || p.sheetOpened && p.age() > 6000)) {
+            boolean mayStay = p.pick == 2 || oldChat ? p.sheetOpened && p.age() > 6000 : !p.sheetOpened || p.age() > 6000;
+            if (!sheet && p.age() > 2000 && (findEditable(root) != null || hasAttachment(root)) && mayStay) {
                 p.picked = true;
             } else {
                 schedule(700);
