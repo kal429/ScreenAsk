@@ -576,7 +576,7 @@ final class QuickHandle {
         targets.add(new Item(Item.TRANSLATE, ctx.getString(R.string.pick_translate), 0xFF3B6BD6, null,
                 symbol(R.drawable.ic_translate), true));
         for (AiTarget t : Store.activeAis(ctx)) {
-            android.graphics.drawable.Drawable d = Ui.appIcon(ctx, t);
+            android.graphics.drawable.Drawable d = Ui.roundIcon(ctx, t);
             targets.add(new Item(Item.AI, t.label, t.color, t, d, d == null));
         }
         if (Store.calculator(ctx)) {
@@ -738,7 +738,6 @@ final class QuickHandle {
         private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint chip = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Path clip = new Path();
         private final RectF box = new RectF();
 
         PickerView(Context c) {
@@ -769,7 +768,7 @@ final class QuickHandle {
                 float r = on ? f.iconOn : f.icon;
                 int alpha = faded ? 150 : 255;
 
-                // The icon: a full app icon clipped to a circle, or a white symbol on the item's color.
+                // The app's icon as a full circle, or a white symbol on the item's color.
                 if (it.symbol || it.icon == null) {
                     disc.setColor(it.color);
                     disc.setAlpha(alpha);
@@ -784,16 +783,9 @@ final class QuickHandle {
                         c.drawText(it.label.substring(0, 1), x, y - (fm.ascent + fm.descent) / 2, text);
                     }
                 } else {
-                    c.save();
-                    clip.reset();
-                    clip.addCircle(x, y, r, Path.Direction.CW);
-                    c.clipPath(clip);
-                    // Adaptive icons keep a margin around the artwork: draw a little larger to fill the circle.
-                    float big = r * 1.18f;
-                    it.icon.setBounds(Math.round(x - big), Math.round(y - big), Math.round(x + big), Math.round(y + big));
+                    it.icon.setBounds(Math.round(x - r), Math.round(y - r), Math.round(x + r), Math.round(y + r));
                     it.icon.setAlpha(alpha);
                     it.icon.draw(c);
-                    c.restore();
                 }
                 if (on) {
                     ring.setStrokeWidth(f.ring / 2);

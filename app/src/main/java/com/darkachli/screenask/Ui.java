@@ -3,6 +3,10 @@ package com.darkachli.screenask;
 import android.app.Activity;
 import android.content.Context;
 import android.content.res.Configuration;
+import android.graphics.Canvas;
+import android.graphics.Path;
+import android.graphics.Rect;
+import android.graphics.drawable.AdaptiveIconDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.text.TextUtils;
@@ -477,6 +481,71 @@ final class Ui {
             return c.getPackageManager().getApplicationIcon(t.pkg);
         } catch (Exception e) {
             return null;
+        }
+    }
+
+    /** The app's icon as a full circle, the same size on every device: some of them put a plate or a margin around icons. */
+    static Drawable roundIcon(Context c, AiTarget t) {
+        try {
+            android.content.pm.PackageManager pm = c.getPackageManager();
+            android.content.pm.ApplicationInfo app = pm.getApplicationInfo(t.pkg, 0);
+            Drawable own = pm.getResourcesForApplication(app).getDrawable(app.icon, null); // as the app brings it
+            if (own instanceof AdaptiveIconDrawable) {
+                Drawable back = ((AdaptiveIconDrawable) own).getBackground(), front = ((AdaptiveIconDrawable) own).getForeground();
+                if (back != null && front != null) {
+                    // The layers are 108 wide, of which the middle 72 are for show.
+                    return new RoundIcon(1.5f, back, front);
+                }
+            }
+        } catch (Exception ignored) { // not to be had: the device's own picture of it then
+        }
+        Drawable d = appIcon(c, t);
+        return d == null ? null : new RoundIcon(1.18f, d); // a little larger, to fill the circle in spite of a margin
+    }
+
+    /** A picture, in one or more layers, cut to a circle. The bounds are the circle's; the picture is larger by this factor. */
+    private static final class RoundIcon extends Drawable {
+        private final float larger;
+        private final Drawable[] layers;
+        private final Path circle = new Path();
+        private int alpha = 255;
+
+        RoundIcon(float larger, Drawable... layers) {
+            this.larger = larger;
+            this.layers = layers;
+        }
+
+        @Override
+        protected void onBoundsChange(Rect b) {
+            circle.reset();
+            circle.addCircle(b.exactCenterX(), b.exactCenterY(), b.width() / 2f, Path.Direction.CW);
+            int more = Math.round(b.width() / 2f * (larger - 1));
+            for (Drawable d : layers) d.setBounds(b.left - more, b.top - more, b.right + more, b.bottom + more);
+        }
+
+        @Override
+        public void draw(Canvas c) {
+            Rect b = getBounds();
+            int saved = alpha == 255 ? c.save() : c.saveLayerAlpha(b.left, b.top, b.right, b.bottom, alpha); // the layers as one
+            c.clipPath(circle);
+            for (Drawable d : layers) d.draw(c);
+            c.restoreToCount(saved);
+        }
+
+        @Override
+        public void setAlpha(int a) {
+            alpha = a;
+        }
+
+        @Override
+        public void setColorFilter(android.graphics.ColorFilter f) {
+            for (Drawable d : layers) d.setColorFilter(f);
+        }
+
+        @Override
+        @SuppressWarnings("deprecation")
+        public int getOpacity() {
+            return android.graphics.PixelFormat.TRANSLUCENT;
         }
     }
 }

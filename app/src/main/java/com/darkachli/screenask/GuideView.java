@@ -180,7 +180,7 @@ final class GuideView extends LinearLayout {
                 Item i = new Item();
                 i.label = a.label;
                 i.color = a.color;
-                i.icon = Ui.appIcon(c, a);
+                i.icon = Ui.roundIcon(c, a);
                 i.symbol = i.icon == null;
                 i.ai = true;
                 items.add(i);
@@ -575,15 +575,10 @@ final class GuideView extends LinearLayout {
                 it.icon.draw(c);
                 return;
             }
-            c.save();
-            Path round = new Path();
-            round.addCircle(x, y, r, Path.Direction.CW);
-            c.clipPath(round);
-            int q = Math.round(r * 1.18f);
+            int q = Math.round(r);
             it.icon.setBounds(Math.round(x) - q, Math.round(y) - q, Math.round(x) + q, Math.round(y) + q);
             it.icon.setAlpha(al);
             it.icon.draw(c);
-            c.restore();
         }
 
         private void dim(Canvas c, float k) {
