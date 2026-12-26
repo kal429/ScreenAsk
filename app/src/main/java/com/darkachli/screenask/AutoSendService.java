@@ -704,7 +704,7 @@ public class AutoSendService extends AccessibilityService {
         Store.setDiagnostics(this, sb.toString());
         if (p.needsPaste && !p.pasted && !p.pressSend) {
             Toast.makeText(this, R.string.t_copied, Toast.LENGTH_LONG).show();
-        } else if (p.pressSend || !p.picked) {
+        } else if (p.pressSend || p.pick == 2 && !p.picked) { // otherwise the image is in the box, and that was all to do
             Toast.makeText(this, getString(R.string.t_autosend_failed, p.label), Toast.LENGTH_LONG).show();
         }
     }

@@ -69,7 +69,7 @@
     <string name="handle_right">الحافة اليمنى</string>
     <string name="handle_left">الحافة اليسرى</string>
     <string name="t_quick_attached">أُضيفت إلى %1$s. اكتب رسالتك ثم اضغط زر الإرسال.</string>
-    <string name="t_quick_sent">أُرسلت إلى %1$s.</string>
+    <string name="t_quick_sent">جارٍ الإرسال إلى %1$s…</string>
     <string name="s_translate">ترجمة</string>
     <string name="s_calc">الحاسبة</string>
     <string name="pick_translate">ترجمة</string>
@@ -110,8 +110,6 @@
     <string name="setup_done_title">أصبحت جاهزًا</string>
     <string name="setup_done_body">لسان «Ask AI» %1$s.</string>
     <string name="tr_mode">طريقة الترجمة</string>
-    <string name="tr_mode_device">على الشاشة في مكان النص (سريعة، على الجهاز)</string>
-    <string name="tr_mode_ai">الإرسال إلى تطبيق الذكاء الاصطناعي أدناه (يفهم أي لغة وخط اليد)</string>
     <string name="tl_original">الأصل</string>
     <string name="tl_translated">الترجمة</string>
     <string name="tl_copy">نسخ الكل</string>

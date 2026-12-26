@@ -69,7 +69,7 @@
     <string name="handle_right">Right edge</string>
     <string name="handle_left">Left edge</string>
     <string name="t_quick_attached">Added to %1$s. Write your message, then press Send.</string>
-    <string name="t_quick_sent">Sent to %1$s.</string>
+    <string name="t_quick_sent">Sending to %1$s…</string>
     <string name="s_translate">Translate</string>
     <string name="s_calc">Calculator</string>
     <string name="pick_translate">Translate</string>
@@ -110,8 +110,6 @@
     <string name="setup_done_title">You are ready</string>
     <string name="setup_done_body">The “Ask AI” tab is %1$s.</string>
     <string name="tr_mode">How to translate</string>
-    <string name="tr_mode_device">On the screen, in place (fast, on the device)</string>
-    <string name="tr_mode_ai">Send to the AI app below (understands any language and handwriting)</string>
     <string name="tl_original">Original</string>
     <string name="tl_translated">Translation</string>
     <string name="tl_copy">Copy all</string>
