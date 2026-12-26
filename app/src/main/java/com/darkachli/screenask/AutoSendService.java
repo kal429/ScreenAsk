@@ -11,7 +11,6 @@ import android.view.Display;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.util.Log;
-import android.accessibilityservice.AccessibilityService.SoftKeyboardController;
 import android.widget.Toast;
 
 import android.text.format.DateFormat;
@@ -40,7 +39,6 @@ public class AutoSendService extends AccessibilityService {
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable step = this::attempt;
-
 
     static boolean isRunning() {
         return running;
