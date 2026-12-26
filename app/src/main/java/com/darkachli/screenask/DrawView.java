@@ -34,6 +34,7 @@ public class DrawView extends View {
     private final RectF shown = new RectF();
     private final RectF box = new RectF();
     private boolean hasBox;
+    private Rect waiting; // an area to select once this view has its size
     private Listener listener;
 
     private int mode = NONE;
@@ -78,6 +79,20 @@ public class DrawView extends View {
         invalidate();
     }
 
+    /** Selects an area given in screenshot pixels, as getCropRect returns it. */
+    void select(Rect area) {
+        if (bitmap == null || getWidth() == 0 || getHeight() == 0) {
+            waiting = area;
+            return;
+        }
+        waiting = null;
+        box.set(area);
+        toView.mapRect(box);
+        hasBox = true;
+        notifyListener();
+        invalidate();
+    }
+
     private void notifyListener() {
         if (listener != null) listener.onSelectionChanged(hasBox);
     }
@@ -91,6 +106,7 @@ public class DrawView extends View {
             toBitmap.mapRect(keep);
         }
         updateMatrix();
+        if (waiting != null) select(waiting);
         if (keep != null) {
             toView.mapRect(keep);
             box.set(keep);

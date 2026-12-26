@@ -130,8 +130,12 @@ final class OverlayUi {
         return narrow == isNarrow(ctx) && low == isLow(ctx);
     }
 
-    Bitmap bitmap() {
-        return shot;
+    /** Goes on where the one laid out for the other way round was: the same picture, box and choice. */
+    void takeOver(OverlayUi old) {
+        setBitmap(old.shot);
+        Rect area = old.draw.getCropRect();
+        if (area != null) draw.select(area);
+        newChat.setChecked(old.newChat.isChecked());
     }
 
     private Button action(int text, View.OnClickListener l) {

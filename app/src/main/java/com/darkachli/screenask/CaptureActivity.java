@@ -68,9 +68,9 @@ public class CaptureActivity extends Activity {
     public void onConfigurationChanged(android.content.res.Configuration c) {
         super.onConfigurationChanged(c);
         if (ui.stillFits()) return;
-        Bitmap b = ui.bitmap();
+        OverlayUi old = ui;
         build();
-        ui.setBitmap(b);
+        ui.takeOver(old);
         ui.root.requestApplyInsets(); // the new view has not heard of the bars yet
     }
 
