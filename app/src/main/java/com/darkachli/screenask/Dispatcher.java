@@ -52,7 +52,7 @@ final class Dispatcher {
         if (old == null) return;
         for (File f : old) {
             //noinspection ResultOfMethodCallIgnored
-            if (now - f.lastModified() > KEEP_MS || f.lastModified() > now) f.delete(); // or the clock was set back
+            if (Math.abs(now - f.lastModified()) > KEEP_MS) f.delete(); // also when the clock was set back
         }
     }
 
