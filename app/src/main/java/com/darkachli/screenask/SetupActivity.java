@@ -514,19 +514,23 @@ public class SetupActivity extends Activity {
             st.set(true, getString(R.string.setup_tr_pack_ready));
             return;
         }
-        if (TranslateActivity.offline(this)) { // it would wait for a connection without a word
-            st.set(false, getString(R.string.tl_no_pack));
-            return;
-        }
         if (packTranslator != null) packTranslator.close();
-        packTranslator = Translation.getClient(new TranslatorOptions.Builder()
+        final Translator tr = Translation.getClient(new TranslatorOptions.Builder()
                 .setSourceLanguage(TranslateLanguage.ENGLISH)
                 .setTargetLanguage(target)
                 .build());
+        packTranslator = tr;
         st.neutral(getString(R.string.setup_tr_pack_busy));
-        packTranslator.downloadModelIfNeeded(new DownloadConditions.Builder().build())
-                .addOnSuccessListener(x -> st.set(true, getString(R.string.setup_tr_pack_ready)))
-                .addOnFailureListener(e -> st.set(false, getString(R.string.tl_no_pack)));
+        if (TranslateActivity.offline(this)) TranslateActivity.ifMissing(target, () -> { // it waits for a connection without a word
+            if (tr == packTranslator) st.set(false, getString(R.string.tl_no_pack));
+        });
+        tr.downloadModelIfNeeded(new DownloadConditions.Builder().build())
+                .addOnSuccessListener(x -> {
+                    if (tr == packTranslator) st.set(true, getString(R.string.setup_tr_pack_ready));
+                })
+                .addOnFailureListener(e -> {
+                    if (tr == packTranslator) st.set(false, getString(R.string.tl_no_pack)); // not for one given up for another
+                });
     }
 
     // Step 7: accessibility, with the prominent disclosure and consent

@@ -568,7 +568,12 @@ public class TranslateActivity extends Activity {
                 .build());
         final Translator tr = translator;
         setStatus(getString(R.string.tl_preparing), true);
-        if (offline(this)) sayWhatIsMissing(tr, src, tgt);
+        if (offline(this)) {
+            // The download waits for a connection and then goes on by itself: say so instead of turning a wheel for hours.
+            for (String l : new String[]{src, tgt}) ifMissing(l, () -> {
+                if (tr == translator) setStatus(getString(R.string.tl_no_pack));
+            });
+        }
         tr.downloadModelIfNeeded(new DownloadConditions.Builder().build())
                 .addOnSuccessListener(x -> {
                     if (tr != translator) return;
@@ -608,19 +613,14 @@ public class TranslateActivity extends Activity {
         return cm != null && cm.getActiveNetwork() == null;
     }
 
-    /**
-     * Without a connection the download just waits for one: say so instead of turning a wheel for hours. It goes on by
-     * itself when the connection is back.
-     */
-    private void sayWhatIsMissing(Translator tr, String... languages) {
-        for (String l : languages) {
-            if (l.equals(TranslateLanguage.ENGLISH)) continue; // this one comes with the app
-            com.google.mlkit.common.model.RemoteModelManager.getInstance()
-                    .isModelDownloaded(new com.google.mlkit.nl.translate.TranslateRemoteModel.Builder(l).build())
-                    .addOnSuccessListener(there -> {
-                        if (!there && tr == translator) setStatus(getString(R.string.tl_no_pack));
-                    });
-        }
+    /** Runs this if a language's pack is not on the device. The one for English comes with the app. */
+    static void ifMissing(String language, Runnable then) {
+        if (language.equals(TranslateLanguage.ENGLISH)) return;
+        com.google.mlkit.common.model.RemoteModelManager.getInstance()
+                .isModelDownloaded(new com.google.mlkit.nl.translate.TranslateRemoteModel.Builder(language).build())
+                .addOnSuccessListener(there -> {
+                    if (!there) then.run();
+                });
     }
 
     private static final Set<String> RTL = new HashSet<>(Arrays.asList("ar", "fa", "he", "iw", "ur"));
