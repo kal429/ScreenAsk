@@ -49,6 +49,8 @@ public class CalculatorActivity extends Activity {
 
     /** Where the calculator window is on screen (null when closed), so on-screen translation can skip it. */
     static volatile Rect shownBounds;
+    private static int shownBy; // which window that is: after − or + the new one opens before the old one has gone
+    private boolean started;
 
     private float unit; // pixels per dp of the layout, at the window's size
     private FrameLayout host;
@@ -180,21 +182,30 @@ public class CalculatorActivity extends Activity {
     }
 
     @Override
+    protected void onStart() {
+        super.onStart();
+        started = true;
+        noteBounds();
+    }
+
+    @Override
     protected void onStop() {
         super.onStop();
+        started = false;
+        if (shownBy == System.identityHashCode(this)) shownBounds = null;
         savePrefs();
     }
 
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        shownBounds = windowBounds();
+        noteBounds();
     }
 
-    @Override
-    protected void onDestroy() {
-        super.onDestroy();
-        if (isFinishing()) shownBounds = null;
+    private void noteBounds() {
+        if (!started) return;
+        shownBounds = windowBounds();
+        shownBy = System.identityHashCode(this);
     }
 
     private LinearLayout.LayoutParams rowLp(float weight, int topMargin) {
@@ -218,7 +229,7 @@ public class CalculatorActivity extends Activity {
     /** The calculator opens next time at the size it was left at. */
     private void rememberWindow() {
         Rect b = windowBounds();
-        shownBounds = b;
+        noteBounds();
         DisplayMetrics s = screen();
         // A window as wide or as high as the screen is full screen or half of a split screen.
         if (!isInMultiWindowMode() || b.width() >= s.widthPixels * 0.97f || b.height() >= s.heightPixels * 0.97f) return;
@@ -357,7 +368,13 @@ public class CalculatorActivity extends Activity {
     // ---------- Keys ----------
 
     private void press(String id) {
-        core.press(id);
+        try {
+            core.press(id);
+        } catch (RuntimeException | StackOverflowError e) {
+            // The tab lives in the same process: whatever goes wrong here must not take it down.
+            android.util.Log.w("ScreenAsk", "calculator, key " + id, e);
+            core.press("ON");
+        }
         if (core.off) {
             core.off = false;
             core.press("ON");
