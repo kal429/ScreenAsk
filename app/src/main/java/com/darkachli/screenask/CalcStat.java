@@ -6,7 +6,6 @@ import java.util.List;
 /** STAT mode: the data table, sums, means, the 8 regression types of the fx-991ES PLUS, and the normal distribution. */
 final class CalcStat {
 
-    static final String[] TYPES = {"1-VAR", "A+BX", "_+CX²", "ln X", "e^X", "A•B^X", "A•X^B", "1/X"};
     static final int ONE_VAR = 0, LINEAR = 1, QUAD = 2, LOG = 3, EXP = 4, AB_EXP = 5, POWER = 6, INVERSE = 7;
 
     int type = ONE_VAR;
@@ -47,10 +46,10 @@ final class CalcStat {
         switch (k) {
             case 0: return n;
             case 1: return sx / n;
-            case 2: return Math.sqrt(Math.max(0, sx2 / n - sq(sx / n)));
+            case 2: return population(sx, sx2);
             case 3: return sample(sx, sx2);
             case 4: needPaired(); return sy / n;
-            case 5: needPaired(); return Math.sqrt(Math.max(0, sy2 / n - sq(sy / n)));
+            case 5: needPaired(); return population(sy, sy2);
             case 6: needPaired(); return sample(sy, sy2);
             case 7: return sx2;
             case 8: return sx;
@@ -83,11 +82,16 @@ final class CalcStat {
 
     private double sample(double s, double s2) {
         if (n <= 1) throw Val.math();
-        return Math.sqrt(Math.max(0, (s2 - s * s / n) / (n - 1)));
+        return Math.sqrt(squares(s, s2) / (n - 1));
     }
 
-    private static double sq(double v) {
-        return v * v;
+    private double population(double s, double s2) {
+        return Math.sqrt(squares(s, s2) / n);
+    }
+
+    /** The sum of the squared distances from the mean. Taken from whole sums, so numbers like 1000001, 1000002 keep their digits. */
+    private double squares(double s, double s2) {
+        return Math.max(0, Val.sum(s2, -s * s / n));
     }
 
     /** {A, B, C, r} of the current regression. */
