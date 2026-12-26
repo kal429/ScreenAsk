@@ -95,10 +95,6 @@ public final class Store {
         return prefs(c).getBoolean(KEY_POPUP, false);
     }
 
-    public static void setPopup(Context c, boolean on) {
-        prefs(c).edit().putBoolean(KEY_POPUP, on).apply();
-    }
-
     /** True once the first-run setup has been completed. */
     public static boolean setupDone(Context c) {
         return prefs(c).getBoolean(KEY_SETUP, false);
@@ -145,7 +141,7 @@ public final class Store {
     }
 
     public static void setOpenMode(Context c, int mode) {
-        prefs(c).edit().putBoolean(KEY_SPLIT, mode == 2).putBoolean("popup_window", mode == 1).apply();
+        prefs(c).edit().putBoolean(KEY_SPLIT, mode == 2).putBoolean(KEY_POPUP, mode == 1).apply();
     }
 
     /** Open the AI app next to the current app (split screen) instead of over it. */
@@ -153,19 +149,12 @@ public final class Store {
         return prefs(c).getBoolean(KEY_SPLIT, false);
     }
 
-    public static void setSplit(Context c, boolean on) {
-        prefs(c).edit().putBoolean(KEY_SPLIT, on).apply();
-    }
-
     /** Which AI translates (AiTarget key). */
     public static String translateAi(Context c) {
         String key = prefs(c).getString(KEY_TR_AI, AiTarget.CLAUDE.key);
-        // If that app was turned off in setup, use the first app that is still on.
-        if (!aiEnabled(c, AiTarget.fromKey(key))) {
-            java.util.List<AiTarget> on = activeAis(c);
-            if (!on.isEmpty()) return on.get(0).key;
-        }
-        return key;
+        // If that app was turned off or is not on the device, use the first one that can be.
+        java.util.List<AiTarget> on = activeAis(c);
+        return on.isEmpty() || on.contains(AiTarget.fromKey(key)) ? key : on.get(0).key;
     }
 
     public static void setTranslateAi(Context c, String key) {
