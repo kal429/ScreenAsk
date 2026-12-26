@@ -4,7 +4,8 @@ import static com.darkachli.screenask.MathText.*;
 
 /**
  * BASE-N mode: whole numbers in decimal, hexadecimal, binary or octal, with + − × ÷ and the logic
- * operations and, or, xor, xnor, Not, Neg. Like the fx-991ES PLUS: 32-bit numbers, 16 bits in binary.
+ * operations and, or, xor, xnor, Not, Neg. Like the fx-991ES PLUS: 32-bit numbers, 16 bits in binary, and
+ * the upper half of them negative: FFFFFFFF is −1.
  */
 final class BaseN {
 
@@ -36,14 +37,11 @@ final class BaseN {
         return check(v, base);
     }
 
-    /** Keeps the value in range for the base, as the calculator does. */
+    /** A number that the base has no room for is a Math ERROR, also halfway through a calculation. */
     static long check(long v, int base) {
-        if (base == BIN) {
-            if (v < -32768 || v > 65535) throw Val.math();
-            return (short) v;
-        }
-        if (v < Integer.MIN_VALUE || v > 0xFFFFFFFFL) throw Val.math();
-        return (int) v;
+        long most = base == BIN ? 0x7FFF : 0x7FFFFFFF;
+        if (v > most || v < -most - 1) throw Val.math();
+        return v;
     }
 
     /** The value written in the base: binary in 16 digits, octal in 11, hexadecimal in 8. */
@@ -90,8 +88,8 @@ final class BaseN {
     private long sum() {
         long v = term();
         while (true) {
-            if (eat('+')) v = v + term();
-            else if (eat(MINUS) || eat('-')) v = v - term();
+            if (eat('+')) v = check(v + term(), base);
+            else if (eat(MINUS) || eat('-')) v = check(v - term(), base);
             else return v;
         }
     }
@@ -99,11 +97,11 @@ final class BaseN {
     private long term() {
         long v = unary();
         while (true) {
-            if (eat(TIMES)) v = v * unary();
+            if (eat(TIMES)) v = check(v * unary(), base);
             else if (eat(DIVIDE)) {
                 long d = unary();
                 if (d == 0) throw Val.math();
-                v = v / d;
+                v = check(v / d, base);
             } else return v;
         }
     }
@@ -135,17 +133,19 @@ final class BaseN {
         return literal(b);
     }
 
+    /** A number as typed. In hexadecimal, binary and octal all bits can be typed, so the first one may be the sign. */
     private long literal(int b) {
         int start = i;
+        long most = b == DEC ? 0x80000000L : base == BIN ? 0xFFFF : 0xFFFFFFFFL; // −2147483648 is typed as 2147483648
         long v = 0;
         while (i < s.length()) {
             int d = Character.digit(s.charAt(i), 16);
             if (d < 0 || d >= b) break;
             v = v * b + d;
-            if (v > 0xFFFFFFFFL) throw Val.math();
+            if (v > most) throw Val.math();
             i++;
         }
         if (start == i) throw Calc.syntax();
-        return v;
+        return b == DEC ? v : base == BIN ? (short) v : (int) v;
     }
 }
