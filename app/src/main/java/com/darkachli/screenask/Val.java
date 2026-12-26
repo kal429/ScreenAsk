@@ -52,6 +52,15 @@ final class Val {
         return re;
     }
 
+    /**
+     * a + b. When two almost equal numbers are taken from each other, as in 0.1 + 0.2 − 0.3, all that is left is
+     * rounding. The real calculator counts in decimals and shows 0 there.
+     */
+    static double sum(double a, double b) {
+        double r = a + b;
+        return Math.abs(r) < 4e-15 * Math.max(Math.abs(a), Math.abs(b)) ? 0 : r;
+    }
+
     Val neg() {
         if (m != null) return mat(map(m, -1));
         if (v != null) return vec(scale(v, -1));
@@ -67,24 +76,25 @@ final class Val {
     }
 
     private Val addSub(Val o, double sign) {
-        if (isNum() && o.isNum()) return cx(re + sign * o.re, im + sign * o.im);
+        if (isNum() && o.isNum()) return cx(sum(re, sign * o.re), sum(im, sign * o.im));
         if (m != null && o.m != null) {
             if (m.length != o.m.length || m[0].length != o.m[0].length) throw dim();
             double[][] r = new double[m.length][m[0].length];
-            for (int i = 0; i < m.length; i++) for (int j = 0; j < m[0].length; j++) r[i][j] = m[i][j] + sign * o.m[i][j];
+            for (int i = 0; i < m.length; i++) for (int j = 0; j < m[0].length; j++) r[i][j] = sum(m[i][j], sign * o.m[i][j]);
             return mat(r);
         }
         if (v != null && o.v != null) {
             if (v.length != o.v.length) throw dim();
             double[] r = new double[v.length];
-            for (int i = 0; i < v.length; i++) r[i] = v[i] + sign * o.v[i];
+            for (int i = 0; i < v.length; i++) r[i] = sum(v[i], sign * o.v[i]);
             return vec(r);
         }
         throw dim();
     }
 
     Val mul(Val o) {
-        if (isNum() && o.isNum()) return cx(re * o.re - im * o.im, re * o.im + im * o.re);
+        if (isReal() && o.isReal()) return num(re * o.re);
+        if (isNum() && o.isNum()) return cx(sum(re * o.re, -im * o.im), sum(re * o.im, im * o.re));
         if (isNum() && o.m != null) return mat(map(o.m, real()));
         if (m != null && o.isNum()) return mat(map(m, o.real()));
         if (isNum() && o.v != null) return vec(scale(o.v, real()));
@@ -94,13 +104,13 @@ final class Val {
             double[][] r = new double[m.length][o.m[0].length];
             for (int i = 0; i < m.length; i++)
                 for (int j = 0; j < o.m[0].length; j++)
-                    for (int k = 0; k < o.m.length; k++) r[i][j] += m[i][k] * o.m[k][j];
+                    for (int k = 0; k < o.m.length; k++) r[i][j] = sum(r[i][j], m[i][k] * o.m[k][j]);
             return mat(r);
         }
         if (v != null && o.v != null) { // × of two vectors is the cross product
             if (v.length != 3 || o.v.length != 3) throw dim();
-            return vec(new double[]{v[1] * o.v[2] - v[2] * o.v[1], v[2] * o.v[0] - v[0] * o.v[2],
-                    v[0] * o.v[1] - v[1] * o.v[0]});
+            return vec(new double[]{sum(v[1] * o.v[2], -v[2] * o.v[1]), sum(v[2] * o.v[0], -v[0] * o.v[2]),
+                    sum(v[0] * o.v[1], -v[1] * o.v[0])});
         }
         throw dim();
     }
@@ -108,16 +118,17 @@ final class Val {
     Val div(Val o) {
         if (!o.isNum()) throw math();
         if (o.re == 0 && o.im == 0) throw math();
+        if (isReal() && o.isReal()) return num(re / o.re);
         if (!isNum()) return mul(num(1 / o.real()));
         double d = o.re * o.re + o.im * o.im;
-        return cx((re * o.re + im * o.im) / d, (im * o.re - re * o.im) / d);
+        return cx(sum(re * o.re, im * o.im) / d, sum(im * o.re, -re * o.im) / d);
     }
 
     Val dot(Val o) {
         if (v == null || o.v == null) throw math();
         if (v.length != o.v.length) throw dim();
         double s = 0;
-        for (int i = 0; i < v.length; i++) s += v[i] * o.v[i];
+        for (int i = 0; i < v.length; i++) s = sum(s, v[i] * o.v[i]);
         return num(s);
     }
 
@@ -170,7 +181,10 @@ final class Val {
     }
 
     Val inverse() {
-        if (m != null) return mat(inv(m));
+        if (m != null) {
+            if (det() == 0) throw math();
+            return mat(inv(m));
+        }
         return num(1).div(this);
     }
 
@@ -179,9 +193,20 @@ final class Val {
         int n = m.length;
         if (n != m[0].length) throw dim();
         if (n == 1) return m[0][0];
-        if (n == 2) return m[0][0] * m[1][1] - m[0][1] * m[1][0];
-        return m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
-                + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+        double d = n == 2 ? sum(m[0][0] * m[1][1], -m[0][1] * m[1][0])
+                : sum(sum(m[0][0] * minor(1, 2), -m[0][1] * minor(0, 2)), m[0][2] * minor(0, 1));
+        double size = 1;
+        for (double[] row : m) {
+            double most = 0;
+            for (double x : row) most = Math.max(most, Math.abs(x));
+            size *= most;
+        }
+        return Math.abs(d) < 1e-14 * size ? 0 : d; // the rows depend on each other
+    }
+
+    /** Of a 3×3 matrix: the determinant of rows 2 and 3 in columns a and b. */
+    private double minor(int a, int b) {
+        return sum(m[1][a] * m[2][b], -m[1][b] * m[2][a]);
     }
 
     Val trn() {
@@ -193,7 +218,6 @@ final class Val {
 
     private static double[][] inv(double[][] a) {
         int n = a.length;
-        if (n != a[0].length) throw dim();
         double[][] w = new double[n][2 * n];
         for (int i = 0; i < n; i++) {
             System.arraycopy(a[i], 0, w[i], 0, n);
@@ -202,7 +226,7 @@ final class Val {
         for (int c = 0; c < n; c++) {
             int p = c;
             for (int r = c + 1; r < n; r++) if (Math.abs(w[r][c]) > Math.abs(w[p][c])) p = r;
-            if (Math.abs(w[p][c]) < 1e-12) throw math();
+            if (w[p][c] == 0) throw math();
             double[] t = w[c];
             w[c] = w[p];
             w[p] = t;
@@ -211,7 +235,7 @@ final class Val {
             for (int r = 0; r < n; r++) {
                 if (r == c) continue;
                 double f = w[r][c];
-                for (int j = 0; j < 2 * n; j++) w[r][j] -= f * w[c][j];
+                for (int j = 0; j < 2 * n; j++) w[r][j] = sum(w[r][j], -f * w[c][j]);
             }
         }
         double[][] out = new double[n][n];

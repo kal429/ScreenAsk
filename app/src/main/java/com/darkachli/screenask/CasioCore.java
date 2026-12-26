@@ -504,6 +504,7 @@ final class CasioCore {
         shift = alpha = false;
         env.fmt = fmt;
         env.digits = fmtDigits;
+        env.startClock();
 
         if (a.equals("#off")) {
             off = true;
@@ -1182,7 +1183,7 @@ final class CasioCore {
     }
 
     private String realText(double x) {
-        if (showDms) return Calc.formatDms(x);
+        if (showDms && Math.abs(x) < 1e7) return Calc.formatDms(x);
         if (engExp != null) return Calc.formatEngAt(x, engExp);
         if (showExact) {
             boolean math = math();
@@ -1207,18 +1208,19 @@ final class CasioCore {
 
     private String complexText(Val v) {
         boolean toPolar = last.form == 1 || last.form == 0 && polar;
+        double size = Math.hypot(v.re, v.im), re = neat(v.re, size), im = neat(v.im, size);
         if (toPolar) {
-            double th = Math.atan2(v.im, v.re);
+            double th = Math.atan2(im, re);
             th = env.angle == Calc.DEG ? Math.toDegrees(th) : env.angle == Calc.GRA ? th * 200 / Math.PI : th;
-            return realText(Math.hypot(v.re, v.im)) + "∠" + realText(Calc.clean(th));
+            return realText(size) + "∠" + realText(th);
         }
-        double re = whole(Calc.clean(v.re)), im = whole(Calc.clean(v.im));
         return rectangular(realText(re), re, realText(Math.abs(im)), im);
     }
 
-    /** 0.9999999999999999 left by the arithmetic is 1. */
-    private static double whole(double v) {
-        return Math.abs(v - Math.rint(v)) < 1e-12 ? Math.rint(v) : v;
+    /** One part of a complex number of this size: 0.9999999999999999 left by the arithmetic is 1, and next to nothing is 0. */
+    private static double neat(double v, double size) {
+        double whole = Math.rint(v);
+        return Math.abs(v) < 1e-12 * size ? 0 : whole != 0 && Math.abs(v - whole) < 1e-12 ? whole : v;
     }
 
     private static String rectangular(String reText, double re, String imText, double im) {

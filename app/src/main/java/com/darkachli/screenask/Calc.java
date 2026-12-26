@@ -27,6 +27,12 @@ final class Calc {
         final Val[] mats = new Val[4]; // MatA, MatB, MatC, MatAns
         final Val[] vcts = new Val[4]; // VctA, VctB, VctC, VctAns
         CalcStat stat;
+        private long deadline; // when the calculation under way gives up, 0 for never
+
+        /** An integral inside an integral could go on for minutes: after three seconds it is a "Time Out". */
+        void startClock() {
+            deadline = System.nanoTime() + 3_000_000_000L;
+        }
 
         Env copy() {
             Env e = new Env();
@@ -39,6 +45,7 @@ final class Calc {
             System.arraycopy(mats, 0, e.mats, 0, 4);
             System.arraycopy(vcts, 0, e.vcts, 0, 4);
             e.stat = stat;
+            e.deadline = deadline;
             return e;
         }
 
@@ -103,17 +110,16 @@ final class Calc {
     /** The calculator's wording of an error; anything unexpected is a Syntax ERROR. */
     static String message(RuntimeException e) {
         String m = e.getMessage();
-        return m != null && (m.endsWith("ERROR") || m.equals("Can't Solve")) ? m : "Syntax ERROR";
+        return m != null && (m.endsWith("ERROR") || m.equals("Can't Solve") || m.equals("Time Out")) ? m : "Syntax ERROR";
     }
 
-    /** One expression, no statements. */
-    static Result evalOne(String lin, Env env) {
-        return evalOne(lin, env, new int[1]);
-    }
-
-    /** As above; {@code stop[0]} is how far the input was read, which is where an error is. */
+    /** One expression, no statements; {@code stop[0]} is how far the input was read, which is where an error is. */
     private static Result evalOne(String lin, Env env, int[] stop) {
-        Calc c = new Calc(closeBrackets(lin), env);
+        return evalClosed(closeBrackets(lin), env, stop);
+    }
+
+    private static Result evalClosed(String lin, Env env, int[] stop) {
+        Calc c = new Calc(lin, env);
         try {
             Val v = c.sum();
             if (c.i != c.s.length()) throw syntax();
@@ -125,11 +131,28 @@ final class Calc {
         }
     }
 
-    /** f with X set to x, used by ∫, d/dx, Σ, SOLVE and TABLE. */
+    /** f with X set to x, used by TABLE. */
     static double withVar(String lin, Env env, char name, double x) {
-        Env e = env.copy();
-        e.vars.put(name, Val.num(x));
-        return evalOne(lin, e).value.real();
+        return new Function(lin, env, name).at(x);
+    }
+
+    /** A calculation as a function of one variable, for ∫, d/dx, Σ and SOLVE, which need its value many times. */
+    private static final class Function {
+        private final String lin;
+        private final Env env; // its own, so that trying numbers leaves the user's variables alone
+        private final char name;
+
+        Function(String lin, Env env, char name) {
+            this.lin = closeBrackets(lin);
+            this.env = env.copy();
+            this.name = name;
+        }
+
+        double at(double x) {
+            if (env.deadline != 0 && System.nanoTime() - env.deadline > 0) throw new ArithmeticException("Time Out");
+            env.vars.put(name, Val.num(x));
+            return evalClosed(lin, env, new int[1]).value.real();
+        }
     }
 
     static List<String> splitTop(String s, char sep) {
@@ -213,14 +236,13 @@ final class Calc {
             if (eat(DOT)) {
                 v = v.dot(implied());
             } else if (eat(NCR)) {
-                double r = implied().real();
-                v = Val.num(nPr(v.real(), r) / fact(r));
+                v = Val.num(nCr(v.real(), implied().real()));
             } else if (eat(NPR)) {
                 v = Val.num(nPr(v.real(), implied().real()));
             } else if (eat(ANGLE)) {
                 if (!env.complex) throw syntax();
                 double r = v.real(), th = toRad(implied().real());
-                v = Val.cx(clean(r * Math.cos(th)), clean(r * Math.sin(th)));
+                v = Val.cx(r * trig(Math.cos(th), th), r * trig(Math.sin(th), th));
             } else return v;
         }
     }
@@ -382,7 +404,7 @@ final class Calc {
                 expect(',');
                 double th = toRad(sum().real());
                 expect(')');
-                double x = clean(r * Math.cos(th)), y = clean(r * Math.sin(th));
+                double x = r * trig(Math.cos(th), th), y = r * trig(Math.sin(th), th);
                 env.vars.put('X', Val.num(x));
                 env.vars.put('Y', Val.num(y));
                 note = "X=" + format(x, 0, 0, false) + ",Y=" + format(y, 0, 0, false);
@@ -421,14 +443,14 @@ final class Calc {
                 expect(',');
                 double b = sum().real();
                 expect(')');
-                return Val.num(integrate(fx, a, b));
+                return Val.num(integrate(new Function(fx, env, 'X'), a, b));
             }
             case DIFF_F: {
                 String fx = rawArg();
                 expect(',');
                 double x = sum().real();
                 expect(')');
-                return Val.num(derivative(fx, x));
+                return Val.num(derivative(new Function(fx, env, 'X'), x));
             }
             case SUM_F: {
                 String fx = rawArg();
@@ -439,7 +461,8 @@ final class Calc {
                 expect(')');
                 if (a != Math.floor(a) || b != Math.floor(b) || b < a || b - a > 100000) throw Val.math();
                 double total = 0;
-                for (long k = (long) a; k <= (long) b; k++) total += withVar(fx, env, 'X', k);
+                Function term = new Function(fx, env, 'X');
+                for (long k = (long) a; k <= (long) b; k++) total = Val.sum(total, term.at(k));
                 return Val.num(total);
             }
             default:
@@ -455,12 +478,18 @@ final class Calc {
         expect(')');
         switch (f) {
             case RND: return Val.num(round(a.real()));
-            case SIN: return Val.num(clean(Math.sin(toRad(a.real()))));
-            case COS: return Val.num(clean(Math.cos(toRad(a.real()))));
+            case SIN: {
+                double r = toRad(a.real());
+                return Val.num(trig(Math.sin(r), r));
+            }
+            case COS: {
+                double r = toRad(a.real());
+                return Val.num(trig(Math.cos(r), r));
+            }
             case TAN: {
                 double r = toRad(a.real());
                 if (Math.abs(Math.cos(r)) < 1e-12) throw Val.math();
-                return Val.num(clean(Math.tan(r)));
+                return Val.num(trig(Math.tan(r), r));
             }
             case ASIN: return Val.num(fromRad(unit(Math.asin(a.real()))));
             case ACOS: return Val.num(fromRad(unit(Math.acos(a.real()))));
@@ -469,18 +498,18 @@ final class Calc {
             case COSH: return Val.num(Math.cosh(a.real()));
             case TANH: return Val.num(Math.tanh(a.real()));
             case ASINH: {
-                double x = a.real();
-                return Val.num(Math.log(x + Math.sqrt(x * x + 1)));
+                double x = Math.abs(a.real()); // log1p keeps all the digits of a small x, and the sign those of a negative one
+                return Val.num(Math.copySign(Math.log1p(x + x * x / (1 + Math.sqrt(x * x + 1))), a.real()));
             }
             case ACOSH: {
-                double x = a.real();
-                if (x < 1) throw Val.math();
-                return Val.num(Math.log(x + Math.sqrt(x * x - 1)));
+                double x = a.real() - 1;
+                if (x < 0) throw Val.math();
+                return Val.num(Math.log1p(x + Math.sqrt(x * (x + 2))));
             }
             case ATANH: {
                 double x = a.real();
                 if (Math.abs(x) >= 1) throw Val.math();
-                return Val.num(0.5 * Math.log((1 + x) / (1 - x)));
+                return Val.num(0.5 * (Math.log1p(x) - Math.log1p(-x)));
             }
             case LN: {
                 double x = a.real();
@@ -497,7 +526,7 @@ final class Calc {
             case ABS_F: return a.abs();
             case ARG: return Val.num(fromRad(a.arg()));
             case CONJ: return a.conj();
-            case DET: return Val.num(clean(a.det()));
+            case DET: return Val.num(a.det());
             case TRN: return a.trn();
             case DIST_P: return Val.num(CalcStat.dist(0, a.real()));
             case DIST_Q: return Val.num(CalcStat.dist(1, a.real()));
@@ -510,7 +539,7 @@ final class Calc {
         if (a.isReal() && a.re >= 0) return Val.num(Math.sqrt(a.re));
         if (!env.complex || !a.isNum()) throw Val.math();
         double r = Math.hypot(a.re, a.im), re = Math.sqrt((r + a.re) / 2), im = Math.sqrt((r - a.re) / 2);
-        return Val.cx(clean(re), a.im < 0 ? -im : im);
+        return Val.cx(re, a.im < 0 ? -im : im);
     }
 
     /** The text of a function's first argument, up to the comma at the same depth. */
@@ -530,27 +559,35 @@ final class Calc {
     }
 
     /** Simpson's rule at two step sizes, then Richardson extrapolation. */
-    private double integrate(String f, double a, double b) {
+    private static double integrate(Function f, double a, double b) {
         if (a == b) return 0;
-        double s1 = simpson(f, a, b, 500), s2 = simpson(f, a, b, 1000);
-        double v = s2 + (s2 - s1) / 15;
+        double[] s1 = simpson(f, a, b, 500), s2 = simpson(f, a, b, 1000);
+        double v = s2[0] + (s2[0] - s1[0]) / 15;
         if (Double.isNaN(v) || Double.isInfinite(v)) throw Val.math();
-        return clean(v);
+        // Where the parts above and below the axis cancel out, as in sin X over a whole turn, only rounding is left.
+        return Math.abs(v) < 1e-12 * s2[1] ? 0 : v;
     }
 
-    private double simpson(String f, double a, double b, int n) {
-        double h = (b - a) / n, total = withVar(f, env, 'X', a) + withVar(f, env, 'X', b);
-        for (int k = 1; k < n; k++) total += withVar(f, env, 'X', a + k * h) * (k % 2 == 1 ? 4 : 2);
-        return total * h / 3;
+    /** {the integral, the integral of |f|}. */
+    private static double[] simpson(Function f, double a, double b, int n) {
+        double h = (b - a) / n, total = 0, size = 0;
+        for (int k = 0; k <= n; k++) {
+            double y = f.at(k == n ? b : a + k * h) * (k == 0 || k == n ? 1 : k % 2 == 1 ? 4 : 2);
+            total += y;
+            size += Math.abs(y);
+        }
+        return new double[]{total * h / 3, size * Math.abs(h) / 3};
     }
 
-    private double derivative(String f, double x) {
+    private static double derivative(Function f, double x) {
         double h = 1e-3 * Math.max(1, Math.abs(x));
-        double d1 = (withVar(f, env, 'X', x + h) - withVar(f, env, 'X', x - h)) / (2 * h);
-        double d2 = (withVar(f, env, 'X', x + h / 2) - withVar(f, env, 'X', x - h / 2)) / h;
+        double up = f.at(x + h), down = f.at(x - h);
+        double d1 = (up - down) / (2 * h);
+        double d2 = (f.at(x + h / 2) - f.at(x - h / 2)) / h;
         double v = (4 * d2 - d1) / 3;
         if (Double.isNaN(v) || Double.isInfinite(v)) throw Val.math();
-        return Math.abs(v) < 1e-9 ? 0 : v;
+        double rounding = 4e-14 * Math.max(Math.abs(up), Math.abs(down)) / h;
+        return Math.abs(v) < rounding ? 0 : v;
     }
 
     private double number() {
@@ -583,8 +620,15 @@ final class Calc {
         return b.round(new java.math.MathContext(sig)).doubleValue();
     }
 
+    /** An angle in radians. Whole turns come off first, in its own unit, where that is exact. */
     private double toRad(double a) {
-        return env.angle == DEG ? Math.toRadians(a) : env.angle == GRA ? a * Math.PI / 200 : a;
+        return env.angle == DEG ? Math.toRadians(Math.IEEEremainder(a, 360))
+                : env.angle == GRA ? Math.IEEEremainder(a, 400) * Math.PI / 200 : a;
+    }
+
+    /** sin 180° and cos 90° are 0; what a computer finds there is rounding. A small angle does have a small sine. */
+    private static double trig(double v, double angle) {
+        return Math.abs(v) < 1e-12 && Math.abs(angle) > 1 ? 0 : v;
     }
 
     private double fromRad(double a) {
@@ -594,11 +638,6 @@ final class Calc {
     private static double unit(double v) {
         if (Double.isNaN(v)) throw Val.math();
         return v;
-    }
-
-    /** Removes floating-point noise such as sin(180°) = 1.2e-16. */
-    static double clean(double v) {
-        return Math.abs(v) < 1e-12 ? 0 : v;
     }
 
     static double fact(double n) {
@@ -611,8 +650,19 @@ final class Calc {
     static double nPr(double n, double r) {
         if (n < 0 || r < 0 || r > n || n != Math.floor(n) || r != Math.floor(r) || n >= 1e10) throw Val.math();
         double v = 1;
-        for (double k = n; k > n - r; k--) v *= k;
+        for (double k = n; k > n - r; k--) {
+            v *= k;
+            if (v >= 1e100) throw Val.math(); // also keeps a huge r from counting for minutes
+        }
         return v;
+    }
+
+    /** As on the real one: possible while n!⁄r! or n!⁄(n−r)! stays under 10¹⁰⁰. */
+    static double nCr(double n, double r) {
+        double k = Math.min(r, n - r);
+        if (r < 0) throw Val.math();
+        double v = nPr(n, k) / fact(k);
+        return v < 1e15 ? Math.rint(v) : v;
     }
 
     // ---------- SOLVE ----------
@@ -621,13 +671,13 @@ final class Calc {
     static double[] solve(String input, Env env, char var, double guess) {
         String lin = MathText.linear(input);
         int eq = lin.indexOf(EQUALS);
-        String f = eq < 0 ? lin : "(" + lin.substring(0, eq) + ")−(" + lin.substring(eq + 1) + ")";
+        Function f = new Function(eq < 0 ? lin : "(" + lin.substring(0, eq) + ")−(" + lin.substring(eq + 1) + ")", env, var);
         double x = guess;
         for (int it = 0; it < 200; it++) {
-            double fx = withVar(f, env, var, x);
-            if (Math.abs(fx) < 1e-14) break;
+            double fx = f.at(x);
+            if (fx == 0) break;
             double h = 1e-6 * Math.max(1, Math.abs(x));
-            double d = (withVar(f, env, var, x + h) - withVar(f, env, var, x - h)) / (2 * h);
+            double d = (f.at(x + h) - f.at(x - h)) / (2 * h);
             if (d == 0 || Double.isNaN(d)) {
                 x += h * 100;
                 continue;
@@ -637,7 +687,7 @@ final class Calc {
             for (int k = 0; k < 30; k++) {
                 double fn;
                 try {
-                    fn = withVar(f, env, var, nx);
+                    fn = f.at(nx);
                 } catch (RuntimeException e) {
                     fn = Double.NaN;
                 }
@@ -651,10 +701,24 @@ final class Calc {
             }
             x = nx;
         }
-        double lr = withVar(f, env, var, x);
-        if (Double.isNaN(x) || Math.abs(lr) > 1e-6 * Math.max(1, Math.abs(x))) throw new ArithmeticException("Can't Solve");
-        x = Math.abs(x - Math.rint(x)) < 1e-10 ? Math.rint(x) : x;
-        return new double[]{x, clean(withVar(f, env, var, x))};
+        double lr = f.at(x);
+        // Near nothing is not enough where the whole equation is small: 10⁻⁹(X²+1) = 0 has no answer.
+        double size = Math.max(around(f, x, 1), around(f, x, -1));
+        if (Double.isNaN(x) || lr != 0 && Math.abs(lr) > 1e-6 * Math.min(Math.max(1, Math.abs(x)), size)) {
+            throw new ArithmeticException("Can't Solve");
+        }
+        double whole = Math.rint(x);
+        if (whole != 0 && Math.abs(x - whole) < 1e-10) x = whole;
+        return new double[]{x, f.at(x)};
+    }
+
+    /** How large the function is a little away from x, 0 where it has no value. */
+    private static double around(Function f, double x, int side) {
+        try {
+            return Math.abs(f.at(x + side * Math.max(1, Math.abs(x))));
+        } catch (RuntimeException e) {
+            return 0;
+        }
     }
 
     // ---------- Display ----------
@@ -673,10 +737,11 @@ final class Calc {
         }
         if (fmt == SCI) return sci(v, Math.max(1, digits == 0 ? 10 : digits), plain, false);
         if (v == 0) return "0";
-        double a = Math.abs(v);
+        // Judged by what is shown: 9999999999.96 is 1×10¹⁰, and 0.03−0.02 is 0.01.
+        java.math.BigDecimal bd = new java.math.BigDecimal(v).round(new java.math.MathContext(10));
+        double a = bd.abs().doubleValue();
         double low = fmt == NORM1 ? 1e-2 : 1e-9;
         if (a >= 1e10 || a < low) return sci(v, 10, plain, true);
-        java.math.BigDecimal bd = new java.math.BigDecimal(v).round(new java.math.MathContext(10));
         String out = bd.stripTrailingZeros().toPlainString();
         return out.equals("-0") ? "0" : minus(out);
     }
@@ -699,17 +764,6 @@ final class Calc {
 
     static String minus(String s) {
         return s.replace('-', MINUS);
-    }
-
-    /** ENG: exponent a multiple of 3, moved by {@code shift} steps of 3 (ENG and SHIFT ←). */
-    static String formatEng(double v, int shift, boolean plain) {
-        if (v == 0) return "0";
-        int exp = (int) Math.floor(Math.log10(Math.abs(v)));
-        exp = Math.floorDiv(exp, 3) * 3 + 3 * shift;
-        double mant = v / Math.pow(10, exp);
-        java.math.BigDecimal bd = new java.math.BigDecimal(mant).round(new java.math.MathContext(10));
-        String e = minus(String.valueOf(exp));
-        return minus(bd.stripTrailingZeros().toPlainString()) + (plain ? "×10^" + e : "×10" + pow(e));
     }
 
     /** The number written with the given power of ten: 1234 at 0 is 1234×10⁰. */
@@ -742,7 +796,7 @@ final class Calc {
             h1 = h2;
             k0 = k1;
             k1 = k2;
-            if (Math.abs(Math.abs(v) - (double) h1 / k1) < 1e-12 * Math.max(1, Math.abs(v))) {
+            if (Math.abs(Math.abs(v) - (double) h1 / k1) < 1e-12 * Math.abs(v)) {
                 return new long[]{v < 0 ? -h1 : h1, k1};
             }
             double frac = x - a;
@@ -779,7 +833,7 @@ final class Calc {
             if (g != null) {
                 num = Math.abs(g[0]);
                 den = g[1];
-            } else if (Math.abs(sq - Math.rint(sq)) < 1e-10 * Math.max(1, sq)) {
+            } else if (Math.rint(sq) > 0 && Math.abs(sq - Math.rint(sq)) < 1e-10 * Math.max(1, sq)) {
                 num = Math.round(sq);
                 den = 1;
             } else return surdSum(v);
@@ -875,29 +929,5 @@ final class Calc {
             b = t;
         }
         return a == 0 ? 1 : a;
-    }
-
-    /** Prime factorisation, e.g. 360 → 2³×3²×5. Null if not a whole number from 2 to 10¹⁰. */
-    static String factor(double v) {
-        if (v != Math.floor(v) || v < 2 || v > 1e10) return null;
-        long n = (long) v;
-        StringBuilder sb = new StringBuilder();
-        for (long p = 2; p * p <= n; p++) {
-            int e = 0;
-            while (n % p == 0) {
-                n /= p;
-                e++;
-            }
-            if (e > 0) {
-                if (sb.length() > 0) sb.append(TIMES);
-                sb.append(p);
-                if (e > 1) sb.append(MathText.pow(String.valueOf(e)));
-            }
-        }
-        if (n > 1) {
-            if (sb.length() > 0) sb.append(TIMES);
-            sb.append(n);
-        }
-        return sb.toString();
     }
 }

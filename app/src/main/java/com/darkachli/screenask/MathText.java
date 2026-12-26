@@ -235,11 +235,6 @@ final class MathText {
         return b;
     }
 
-    /** True if every slot of the template at {@code open} is empty. */
-    static boolean isEmptyTemplate(CharSequence s, int open) {
-        return closeOf(s, open) == open + slots(s.charAt(open));
-    }
-
     // ---------- To the engine ----------
 
     /** Rewrites templates as one-line function calls the engine reads, e.g. FRAC 1 SEP 2 END → ((1)÷(2)). */
