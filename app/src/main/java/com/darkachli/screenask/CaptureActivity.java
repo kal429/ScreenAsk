@@ -47,6 +47,12 @@ public class CaptureActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        build();
+        load();
+        ui.root.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
+    }
+
+    private void build() {
         ui = new OverlayUi(this, this::finish);
         setContentView(ui.root);
         // Android 15+ draws apps edge to edge: make room for the status bar, navigation bar and keyboard.
@@ -56,8 +62,16 @@ public class CaptureActivity extends Activity {
             v.setPadding(in.left, in.top, in.right, in.bottom);
             return insets;
         });
-        load();
-        ui.root.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
+    }
+
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c);
+        if (ui.stillFits()) return;
+        Bitmap b = ui.bitmap();
+        build();
+        ui.setBitmap(b);
+        ui.root.requestApplyInsets(); // the new view has not heard of the bars yet
     }
 
     @Override

@@ -21,9 +21,8 @@ import android.widget.Toast;
 import java.io.File;
 
 /**
- * The screen shown after a trigger: the screenshot (draw a circle to crop),
+ * The full-screen ScreenAsk screen, opened from the tab or the tile: the screenshot, on which a box can be drawn,
  * one button per AI app, and a "new chat" option.
- * The full-screen ScreenAsk screen (box selection), opened from the tab or the tile.
  */
 final class OverlayUi {
 
@@ -42,10 +41,13 @@ final class OverlayUi {
     private final CheckBox newChat;
     private Bitmap shot;
     private boolean busy;
+    private final boolean narrow, low; // what the buttons were laid out for
 
     OverlayUi(Context c, Host host) {
         this.ctx = c;
         this.host = host;
+        narrow = isNarrow(c);
+        low = isLow(c);
 
         LinearLayout box = new LinearLayout(c);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -55,24 +57,24 @@ final class OverlayUi {
         draw = new DrawView(c);
         draw.setListener(sel -> setHint(sel ? R.string.s_hint_selected : R.string.s_hint));
         LinearLayout.LayoutParams drawLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
-        drawLp.setMargins(dp(12), dp(28), dp(12), dp(8));
+        drawLp.setMargins(dp(12), dp(low ? 8 : 28), dp(12), dp(8));
         box.addView(draw, drawLp);
 
         LinearLayout panel = new LinearLayout(c);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setBackgroundColor(0xFF161616);
-        panel.setPadding(dp(16), dp(12), dp(16), dp(24));
+        panel.setPadding(dp(16), dp(low ? 6 : 12), dp(16), dp(low ? 4 : 24));
 
         hint = new TextView(c);
         hint.setTextColor(Color.WHITE);
-        hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, low ? 13 : 15);
         hint.setText(R.string.s_loading);
         panel.addView(hint);
 
         aiRow = new LinearLayout(c);
         aiRow.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        rowLp.topMargin = dp(10);
+        rowLp.topMargin = dp(low ? 4 : 10);
         panel.addView(aiRow, rowLp);
 
         LinearLayout actions = new LinearLayout(c);
@@ -82,7 +84,6 @@ final class OverlayUi {
         newChat.setText(R.string.s_new_chat);
         newChat.setTextColor(Color.WHITE);
         // On a phone the buttons need the whole width: "New chat" gets its own line above them.
-        narrow = c.getResources().getConfiguration().screenWidthDp < 600;
         if (narrow) {
             LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -115,7 +116,23 @@ final class OverlayUi {
         return Math.round(v * ctx.getResources().getDisplayMetrics().density);
     }
 
-    private boolean narrow;
+    private static boolean isNarrow(Context c) {
+        return c.getResources().getConfiguration().screenWidthDp < 600;
+    }
+
+    /** A phone lying on its side: the picture needs all the height it can get. */
+    private static boolean isLow(Context c) {
+        return c.getResources().getConfiguration().screenHeightDp < 480;
+    }
+
+    /** False after the screen was turned, when the buttons would no longer fit: then it has to be built again. */
+    boolean stillFits() {
+        return narrow == isNarrow(ctx) && low == isLow(ctx);
+    }
+
+    Bitmap bitmap() {
+        return shot;
+    }
 
     private Button action(int text, View.OnClickListener l) {
         Button b = new Button(ctx, null, android.R.attr.borderlessButtonStyle);
@@ -126,7 +143,7 @@ final class OverlayUi {
         if (narrow) {
             // Equal shares of the width; a long word may take two lines rather than be cut off.
             b.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            b.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 13);
+            b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
             b.setMaxLines(2);
             b.setMinWidth(0);
             b.setMinimumWidth(0);
@@ -145,13 +162,13 @@ final class OverlayUi {
             Button b = new Button(ctx);
             b.setAllCaps(false);
             String sub = ctx.getString(Store.sessionActive(ctx, t) ? R.string.s_same_chat : R.string.s_next_new);
-            b.setText(t.label + "\n" + sub);
+            b.setText(t.label + (low ? " · " : "\n") + sub);
             b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
             b.setTextColor(Color.WHITE);
             b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(t.color));
             b.setOnClickListener(v -> send(t));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(72), 1f);
-            lp.setMarginEnd(dp(8));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(low ? 52 : 72), 1f);
+            if (shown > 0) lp.setMarginStart(dp(8));
             aiRow.addView(b, lp);
             shown++;
         }
@@ -171,12 +188,6 @@ final class OverlayUi {
 
     void setHint(int res) {
         hint.setText(res);
-    }
-
-    void clear() {
-        shot = null;
-        draw.setBitmap(null);
-        setHint(R.string.s_loading);
     }
 
     private void send(AiTarget t) {
