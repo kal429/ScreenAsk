@@ -11,11 +11,15 @@ import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.Display;
+import android.view.DisplayCutout;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
+import android.view.RoundedCorner;
 import android.view.View;
 import android.view.WindowManager;
 
@@ -32,6 +36,7 @@ import java.util.List;
  *   screen altogether (the switch in the settings brings it back).
  * It fades while an app is full screen (a video, a game) but stays, so that a screenshot is always at hand. It
  * steps aside only while the keyboard is open, on the lock screen and over ScreenAsk's own screen.
+ * Its size and the places of the choices follow the size of the screen, see FanLayout.
  */
 final class QuickHandle {
 
@@ -68,14 +73,14 @@ final class QuickHandle {
     static final int POS_BOTTOM = 0, POS_RIGHT = 1, POS_LEFT = 2;
 
     private static final long LONG_PRESS_MS = 400;
-    private static final int LONG_DP = 104, SHORT_DP = 34; // the tab's length along the edge, and its depth
     private static final int LINE_LONG_DP = 64, LINE_SHORT_DP = 18; // the touch area of the tucked-away line
+    private static final int ABOVE_BOTTOM_DP = 22; // a tab at the bottom stays above the system's swipe-home area
 
     private final Context ctx;
     private final WindowManager wm;
     private final Callbacks cb;
     private final Handler main = new Handler(Looper.getMainLooper());
-    private final float dp;
+    private float dp; // changes when the user changes the display size
 
     private HandleView handle;
     private PickerView picker;
@@ -86,16 +91,19 @@ final class QuickHandle {
     private float startX, startY;
     private boolean moved, longPressed;
     private boolean moving, overHide; // long-pressed: following the finger along the edge
+    private int underTab; // what lies between the tab's edge and the screen's: a navigation bar, or nothing
     private boolean hidden; // tucked away by the user
     private DropView drop;
     private boolean dropAdded;
     private int lastW, lastH; // the screen size the handle was placed for
     private int selected = -1;
+    private FanLayout fan; // where the choices are, while they show
     private final List<Item> targets = new ArrayList<>();
 
     private final Runnable longPress;
     private static final long DOUBLE_TAP_MS = 280;
     private boolean tapPending; // one tap seen: a second one soon after hides the tab instead
+    private boolean secondTap; // this touch began soon after a tap
     private final Runnable singleTap;
 
     QuickHandle(Context c, Callbacks cb) {
@@ -112,12 +120,19 @@ final class QuickHandle {
             longPressed = true;
             moving = true;
             handle.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+            measureUnderTab();
             showDrop();
         };
     }
 
     private int px(float v) {
         return Math.round(v * dp);
+    }
+
+    /** Pixels for things that are drawn smaller on a phone than on a tablet. */
+    private float sized(float v) {
+        int[] s = screen();
+        return v * dp * FanLayout.scale(s[0], s[1], dp);
     }
 
     /** Shows or hides the handle according to the settings. */
@@ -144,15 +159,32 @@ final class QuickHandle {
         // The layer with the X goes in first, so it lies under the tab while the tab is being moved.
         drop = new DropView(ctx);
         drop.setVisibility(View.GONE);
-        wm.addView(drop, new WindowManager.LayoutParams(
+        wm.addView(drop, wholeScreen());
+        dropAdded = true;
+        wm.addView(handle, lp);
+        handleAdded = true;
+    }
+
+    /** A layer over the whole screen, system bars and the strip beside a camera hole included, that lets touches through. */
+    private static WindowManager.LayoutParams wholeScreen() {
+        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
                         | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-                PixelFormat.TRANSLUCENT));
-        dropAdded = true;
-        wm.addView(handle, lp);
-        handleAdded = true;
+                PixelFormat.TRANSLUCENT);
+        if (Build.VERSION.SDK_INT >= 30) {
+            lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+            lp.setFitInsetsTypes(0);
+        } else {
+            lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+        }
+        return lp;
+    }
+
+    private Display display() {
+        android.hardware.display.DisplayManager dm = ctx.getSystemService(android.hardware.display.DisplayManager.class);
+        return dm == null ? null : dm.getDisplay(Display.DEFAULT_DISPLAY);
     }
 
     /**
@@ -161,8 +193,7 @@ final class QuickHandle {
      */
     @SuppressWarnings("deprecation")
     private int[] screen() {
-        android.hardware.display.DisplayManager dm = ctx.getSystemService(android.hardware.display.DisplayManager.class);
-        android.view.Display d = dm == null ? null : dm.getDisplay(android.view.Display.DEFAULT_DISPLAY);
+        Display d = display();
         if (d != null) {
             android.graphics.Point p = new android.graphics.Point();
             d.getRealSize(p);
@@ -172,12 +203,34 @@ final class QuickHandle {
         return new int[]{m.widthPixels, m.heightPixels};
     }
 
+    /** The part of the screen where the choices are seen whole: without camera holes and round corners. */
+    private FanLayout.Area area() {
+        int[] s = screen();
+        float margin = px(8);
+        int left = 0, top = 0, right = 0, bottom = 0;
+        Display d = display();
+        DisplayCutout hole = d == null ? null : d.getCutout();
+        if (hole != null) {
+            left = hole.getSafeInsetLeft();
+            top = hole.getSafeInsetTop();
+            right = hole.getSafeInsetRight();
+            bottom = hole.getSafeInsetBottom();
+        }
+        if (d != null && Build.VERSION.SDK_INT >= 31) {
+            for (int i = RoundedCorner.POSITION_TOP_LEFT; i <= RoundedCorner.POSITION_BOTTOM_LEFT; i++) {
+                RoundedCorner c = d.getRoundedCorner(i);
+                if (c != null) margin = Math.max(margin, c.getRadius() * 0.3f); // this far in, a corner is whole
+            }
+        }
+        return new FanLayout.Area(left + margin, top + margin, s[0] - right - margin, s[1] - bottom - margin);
+    }
+
     /** Size and place the handle: on its edge, at the saved spot along it; a thin line when tucked away. */
     private void place(WindowManager.LayoutParams lp) {
         boolean bottom = pos == POS_BOTTOM;
-        int along = px(hidden ? LINE_LONG_DP : LONG_DP), depth = px(hidden ? LINE_SHORT_DP : SHORT_DP);
-        int fullAlong = px(LONG_DP), fullDepth = px(SHORT_DP);
         int[] s = screen();
+        int fullAlong = FanLayout.tabLength(s[0], s[1], dp, bottom), fullDepth = FanLayout.tabDepth(s[0], s[1], dp);
+        int along = hidden ? px(LINE_LONG_DP) : fullAlong, depth = hidden ? px(LINE_SHORT_DP) : fullDepth;
         lastW = s[0];
         lastH = s[1];
         float off = Store.handleOffset(ctx, pos);
@@ -186,11 +239,32 @@ final class QuickHandle {
         if (bottom) {
             lp.gravity = Gravity.BOTTOM | Gravity.LEFT;
             lp.x = Math.round(off * (s[0] - fullAlong)) + (fullAlong - along) / 2;
-            lp.y = px(22) + (fullDepth - depth) / 2; // above the system's swipe-home area
+            lp.y = px(ABOVE_BOTTOM_DP) + (fullDepth - depth) / 2;
         } else {
             lp.gravity = Gravity.TOP | (pos == POS_RIGHT ? Gravity.RIGHT : Gravity.LEFT);
             lp.x = 0;
             lp.y = Math.round(off * (s[1] - fullAlong)) + (fullAlong - along) / 2;
+        }
+        avoidHole(lp, s);
+    }
+
+    /** On a phone lying on its side the camera can be where the tab is: the tab moves along its edge to stay whole. */
+    private void avoidHole(WindowManager.LayoutParams lp, int[] s) {
+        Display d = display();
+        DisplayCutout cutout = d == null ? null : d.getCutout();
+        if (cutout == null) return;
+        boolean bottom = pos == POS_BOTTOM;
+        int x = pos == POS_RIGHT ? s[0] - lp.width : lp.x, y = bottom ? s[1] - lp.y - lp.height : lp.y;
+        Rect tab = new Rect(x, y, x + lp.width, y + lp.height);
+        for (Rect hole : cutout.getBoundingRects()) {
+            if (!Rect.intersects(tab, hole)) continue;
+            int length = bottom ? lp.width : lp.height, edge = bottom ? s[0] : s[1], now = bottom ? lp.x : lp.y;
+            int before = (bottom ? hole.left : hole.top) - length, after = bottom ? hole.right : hole.bottom;
+            boolean first = before >= 0 && (after + length > edge || now - before < after - now);
+            if (!first && after + length > edge) return; // no room on either side
+            if (bottom) lp.x = first ? before : after;
+            else lp.y = first ? before : after;
+            return;
         }
     }
 
@@ -208,6 +282,12 @@ final class QuickHandle {
      */
     void tick(boolean keyboard, boolean noPlace, boolean fullScreen) {
         if (!handleAdded || moving) return;
+        float density = ctx.getResources().getDisplayMetrics().density;
+        if (density != dp && !touched) { // the display size was changed in the settings
+            dp = density;
+            remove();
+            add();
+        }
         faded = fullScreen;
         if (!touched) handle.setAlpha(restAlpha());
         int[] s = screen();
@@ -242,7 +322,8 @@ final class QuickHandle {
 
     void remove() {
         main.removeCallbacks(singleTap);
-        tapPending = false;
+        main.removeCallbacks(longPress);
+        tapPending = moving = touched = overHide = false; // a touch that was under way ends here
         if (dropAdded && drop != null) wm.removeViewImmediate(drop);
         dropAdded = false;
         hidePicker();
@@ -272,6 +353,10 @@ final class QuickHandle {
                 longPressed = false;
                 moving = false;
                 selected = -1;
+                // The first tap waits no longer: this touch says whether it was a double tap.
+                secondTap = tapPending;
+                tapPending = false;
+                main.removeCallbacks(singleTap);
                 if (!hidden) main.postDelayed(longPress, LONG_PRESS_MS);
                 return true;
             case MotionEvent.ACTION_MOVE: {
@@ -287,9 +372,8 @@ final class QuickHandle {
                     main.removeCallbacks(longPress);
                     showPicker();
                 }
-                if (moved) {
-                    float[] o = fanOrigin();
-                    int s = sectorFor(e.getRawX() - o[0], e.getRawY() - o[1]);
+                if (moved && fan != null) {
+                    int s = fan.pick(e.getRawX(), e.getRawY());
                     if (s != selected) {
                         selected = s;
                         if (s >= 0) handle.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
@@ -314,9 +398,7 @@ final class QuickHandle {
                 if (longPressed) return true;
                 if (!moved) {
                     // One tap opens the full screen; two quick taps tuck the tab away.
-                    if (tapPending) {
-                        main.removeCallbacks(singleTap);
-                        tapPending = false;
+                    if (secondTap) {
                         handle.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
                         setHidden(true);
                     } else {
@@ -356,10 +438,10 @@ final class QuickHandle {
         int[] s = screen();
         if (pos == POS_BOTTOM) {
             lp.x = Math.max(0, Math.min(s[0] - lp.width, Math.round(rx - lp.width / 2f)));
-            lp.y = px(22) + offEdge(s[1] - ry - px(22) - lp.height / 2f);
+            lp.y = px(ABOVE_BOTTOM_DP) + offEdge(s[1] - underTab - ry - px(ABOVE_BOTTOM_DP) - lp.height / 2f);
         } else {
             lp.y = Math.max(0, Math.min(s[1] - lp.height, Math.round(ry - lp.height / 2f)));
-            lp.x = offEdge((pos == POS_RIGHT ? s[0] - rx : rx) - lp.width / 2f);
+            lp.x = offEdge((pos == POS_RIGHT ? s[0] - rx : rx) - underTab - lp.width / 2f);
         }
         wm.updateViewLayout(handle, lp);
         boolean over = drop != null && drop.isOver(rx, ry);
@@ -369,6 +451,15 @@ final class QuickHandle {
             handle.setAlpha(over ? 0.4f : 1f);
             if (drop != null) drop.invalidate();
         }
+    }
+
+    /** The tab sits on the navigation bar if there is one along its edge, but the finger's place counts from the screen's. */
+    private void measureUnderTab() {
+        WindowManager.LayoutParams lp = (WindowManager.LayoutParams) handle.getLayoutParams();
+        int[] at = new int[2], s = screen();
+        handle.getLocationOnScreen(at);
+        underTab = Math.max(0, pos == POS_BOTTOM ? s[1] - at[1] - handle.getHeight() - lp.y
+                : pos == POS_RIGHT ? s[0] - at[0] - handle.getWidth() - lp.x : at[0] - lp.x);
     }
 
     /** Sticks to the edge for the first 40 dp, so sliding along it stays easy, then catches up with the finger. */
@@ -428,7 +519,6 @@ final class QuickHandle {
             chip.setColor(0xF2202124);
             text.setColor(Color.WHITE);
             text.setTextAlign(Paint.Align.CENTER);
-            text.setTextSize(px(14));
             text.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             close = symbol(R.drawable.ic_close);
             loadText();
@@ -448,7 +538,7 @@ final class QuickHandle {
 
         boolean isOver(float x, float y) {
             float[] t = target();
-            return Math.hypot(x - t[0], y - t[1]) < px(64);
+            return Math.hypot(x - t[0], y - t[1]) < sized(64);
         }
 
         @Override
@@ -458,82 +548,31 @@ final class QuickHandle {
             getLocationOnScreen(loc);
             float[] t = target();
             float cx = t[0] - loc[0], cy = t[1] - loc[1];
-            float r = overHide ? px(40) : px(32);
+            float r = sized(overHide ? 40 : 32);
+            text.setTextSize(px(14));
             c.drawCircle(cx, cy, r, disc);
             if (overHide) c.drawCircle(cx, cy, r, ring);
             if (close != null) {
-                int h = px(12);
+                int h = Math.round(sized(12));
                 close.setBounds(Math.round(cx) - h, Math.round(cy) - h, Math.round(cx) + h, Math.round(cy) + h);
                 close.draw(c);
             }
             Paint.FontMetrics fm = text.getFontMetrics();
             c.drawText(hide, cx, cy + r + px(10) - fm.ascent, text);
 
-            // The hint, on a dark chip near the top.
-            float tw = text.measureText(hint), pad = px(14), hy = Math.max(px(96), getHeight() * 0.16f);
+            // The hint, on a dark chip near the top; in smaller letters where it would not fit.
+            float pad = px(14), room = getWidth() - 2 * pad - px(16), hintW = text.measureText(hint);
+            if (hintW > room) text.setTextSize(px(14) * room / hintW);
+            fm = text.getFontMetrics();
+            float tw = Math.min(hintW, room), hy = Math.max(area().top - loc[1] + px(28), getHeight() * 0.16f);
             RectF b = new RectF(getWidth() / 2f - tw / 2 - pad, hy - px(18), getWidth() / 2f + tw / 2 + pad, hy + px(18));
             c.drawRoundRect(b, px(18), px(18), chip);
             c.drawText(hint, getWidth() / 2f, hy - (fm.ascent + fm.descent) / 2, text);
         }
     }
 
-    /** Unit vector pointing from the handle into the screen. */
-    private float[] inward() {
-        if (pos == POS_RIGHT) return new float[]{-1, 0};
-        if (pos == POS_LEFT) return new float[]{1, 0};
-        return new float[]{0, -1};
-    }
-
-    /** Angles (degrees, from the inward direction) at which the targets sit. */
-    private float[] angles() {
-        int n = targets.size();
-        if (n == 1) return new float[]{0};
-        if (n == 2) return new float[]{-40, 40};
-        if (n == 3) return new float[]{-55, 0, 55};
-        if (n == 4) return new float[]{-72, -24, 24, 72};
-        return new float[]{-82, -41, 0, 41, 82};
-    }
-
-    /** How far the choices sit from the fan's centre: less on a narrow screen, so they all fit. */
-    private float fanRadius() {
-        float r = targets.size() > 3 ? px(184) : px(156);
-        float sin = maxSin();
-        int[] s = screen();
-        float across = (pos == POS_BOTTOM ? s[0] : s[1]) / 2f - px(44);
-        if (sin > 0.01f) r = Math.min(r, across / sin);
-        return Math.max(r, px(110));
-    }
-
-    private float maxSin() {
-        float m = 0;
-        for (float a : angles()) m = Math.max(m, Math.abs(a));
-        return (float) Math.sin(Math.toRadians(m));
-    }
-
-    /** The fan's centre: where the drag started, moved in from the screen's ends so no choice is cut off. */
-    private float[] fanOrigin() {
-        int[] s = screen();
-        float half = fanRadius() * maxSin() + px(44);
-        if (pos == POS_BOTTOM) {
-            float x = half * 2 >= s[0] ? s[0] / 2f : Math.max(half, Math.min(s[0] - half, startX));
-            return new float[]{x, startY};
-        }
-        float y = half * 2 >= s[1] ? s[1] / 2f : Math.max(half, Math.min(s[1] - half, startY));
-        return new float[]{startX, y};
-    }
-
-    private int sectorFor(float dx, float dy) {
-        if (Math.hypot(dx, dy) < px(56) || targets.isEmpty()) return -1;
-        float[] in = inward();
-        double dot = in[0] * dx + in[1] * dy;
-        double cross = in[0] * dy - in[1] * dx;
-        double a = Math.toDegrees(Math.atan2(cross, dot));
-        if (Math.abs(a) > 105) return -1; // dragged back toward the edge: cancel
-        float[] ang = angles();
-        int best = 0;
-        for (int i = 1; i < ang.length; i++) if (Math.abs(a - ang[i]) < Math.abs(a - ang[best])) best = i;
-        return best;
-    }
+    /** The type of the choices' names. */
+    private static final Typeface NAMES = Typeface.create("sans-serif-medium", Typeface.NORMAL);
 
     private void showPicker() {
         targets.clear();
@@ -548,15 +587,17 @@ final class QuickHandle {
             targets.add(new Item(Item.CALC, ctx.getString(R.string.pick_calc), 0xFF4A5560, null,
                     symbol(R.drawable.ic_calculate), true));
         }
+        Paint p = new Paint();
+        p.setTypeface(NAMES);
+        p.setTextSize(100);
+        float[] names = new float[targets.size()];
+        for (int i = 0; i < names.length; i++) names[i] = p.measureText(targets.get(i).label) / 100;
+        Paint.FontMetrics fm = p.getFontMetrics();
+        int[] s = screen();
+        fan = new FanLayout(s[0], s[1], area(), dp, pos, startX, startY, names, (fm.descent - fm.ascent) / 100);
         if (picker == null) picker = new PickerView(ctx);
         if (pickerAdded) return;
-        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
-                WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
-                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-                PixelFormat.TRANSLUCENT);
-        wm.addView(picker, lp);
+        wm.addView(picker, wholeScreen());
         pickerAdded = true;
     }
 
@@ -572,6 +613,7 @@ final class QuickHandle {
     private void hidePicker() {
         if (pickerAdded && picker != null) wm.removeViewImmediate(picker);
         pickerAdded = false;
+        fan = null;
         selected = -1;
     }
 
@@ -598,7 +640,6 @@ final class QuickHandle {
             rim.setStrokeWidth(px(1));
             rim.setColor(0x40FFFFFF);
             ink.setColor(Color.WHITE);
-            ink.setTextSize(px(12));
             ink.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
             ink.setTextAlign(Paint.Align.CENTER);
             setContentDescription(c.getString(R.string.app_name));
@@ -654,7 +695,8 @@ final class QuickHandle {
                 return;
             }
             RectF r = new RectF(0, 0, w, h);
-            tabPath(r, px(12));
+            float end = (bottom ? w : h) * 0.1f; // the stripe stops short of the tab's ends
+            tabPath(r, sized(12));
             c.drawPath(shape, body);
             c.drawPath(shape, rim);
 
@@ -662,15 +704,16 @@ final class QuickHandle {
             int[] cols = {AiTarget.CLAUDE.color, AiTarget.GEMINI.color, AiTarget.CHATGPT.color};
             float st = px(3);
             RectF s;
-            if (pos == POS_LEFT) s = new RectF(w - st, px(10), w, h - px(10));
-            else if (pos == POS_RIGHT) s = new RectF(0, px(10), st, h - px(10));
-            else s = new RectF(px(14), 0, w - px(14), st);
+            if (pos == POS_LEFT) s = new RectF(w - st, end, w, h - end);
+            else if (pos == POS_RIGHT) s = new RectF(0, end, st, h - end);
+            else s = new RectF(end * 1.3f, 0, w - end * 1.3f, st);
             stripe.setShader(bottom ? new LinearGradient(s.left, 0, s.right, 0, cols, null, Shader.TileMode.CLAMP)
                     : new LinearGradient(0, s.top, 0, s.bottom, cols, null, Shader.TileMode.CLAMP));
             c.drawRoundRect(s, st / 2, st / 2, stripe);
 
+            ink.setTextSize(Math.max(px(11), sized(12)));
             Paint.FontMetrics fm = ink.getFontMetrics();
-            float textW = ink.measureText(label), gap = px(5), spark = px(5.5f);
+            float textW = ink.measureText(label), gap = sized(5), spark = sized(5.5f);
             float total = spark * 2 + gap + textW;
             if (bottom) {
                 float x0 = (w - total) / 2, cy = h / 2 + st / 2;
@@ -689,7 +732,6 @@ final class QuickHandle {
         }
     }
 
-    /** Shows the AI choices around the finger while dragging. */
     /**
      * The drag picker: the choices fan out from the tab. Each one is its app's icon (or a symbol on a colored
      * disc) with its name on a small label below; the one under the finger grows and gets a ring.
@@ -709,8 +751,7 @@ final class QuickHandle {
             ring.setStyle(Paint.Style.STROKE);
             chip.setColor(0xF2202124);
             text.setTextAlign(Paint.Align.CENTER);
-            text.setTextSize(px(14));
-            text.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            text.setTypeface(NAMES);
             text.setColor(Color.WHITE);
             setLayerType(LAYER_TYPE_HARDWARE, null);
         }
@@ -720,22 +761,16 @@ final class QuickHandle {
             c.drawRect(0, 0, getWidth(), getHeight(), dim);
             int[] loc = new int[2];
             getLocationOnScreen(loc);
-            float[] o = fanOrigin();
-            float ax = o[0] - loc[0], ay = o[1] - loc[1];
-            float[] in = inward();
-            float[] perp = {-in[1], in[0]};
-            float[] ang = angles();
-            float radius = fanRadius();
+            FanLayout f = fan;
+            if (f == null) return;
+            text.setTextSize(f.textSize);
             Paint.FontMetrics fm = text.getFontMetrics();
-            for (int i = 0; i < targets.size() && i < ang.length; i++) {
+            for (int i = 0; i < targets.size() && i < f.count; i++) {
                 Item it = targets.get(i);
-                double a = Math.toRadians(ang[i]);
-                float vx = (float) (in[0] * Math.cos(a) + perp[0] * Math.sin(a));
-                float vy = (float) (in[1] * Math.cos(a) + perp[1] * Math.sin(a));
-                float x = ax + vx * radius, y = ay + vy * radius;
+                float x = f.x[i] - loc[0], y = f.y[i] - loc[1];
                 boolean on = i == selected;
                 boolean faded = selected >= 0 && !on;
-                float r = on ? px(36) : px(30);
+                float r = on ? f.iconOn : f.icon;
                 int alpha = faded ? 150 : 255;
 
                 // The icon: a full app icon clipped to a circle, or a white symbol on the item's color.
@@ -765,20 +800,18 @@ final class QuickHandle {
                     c.restore();
                 }
                 if (on) {
-                    ring.setStrokeWidth(px(3));
+                    ring.setStrokeWidth(f.ring / 2);
                     ring.setColor(Color.WHITE);
-                    c.drawCircle(x, y, r + px(5), ring);
+                    c.drawCircle(x, y, r + f.ring * 0.75f, ring);
                 }
 
                 // The name on a dark label under the icon.
                 text.setAlpha(alpha);
-                float tw = text.measureText(it.label);
-                float ly = y + r + px(on ? 22 : 18);
-                float ph = px(12), pv = px(5);
-                box.set(x - tw / 2 - ph, ly + fm.ascent - pv, x + tw / 2 + ph, ly + fm.descent + pv);
+                float top = y + f.labelTop(on);
+                box.set(x - f.labelWidth(i) / 2, top, x + f.labelWidth(i) / 2, top + f.labelHeight());
                 chip.setAlpha(faded ? 170 : 242);
                 c.drawRoundRect(box, box.height() / 2, box.height() / 2, chip);
-                c.drawText(it.label, x, ly, text);
+                c.drawText(it.label, x, top + f.padY - fm.ascent, text);
                 text.setAlpha(255);
             }
         }
