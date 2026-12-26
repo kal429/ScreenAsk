@@ -21,7 +21,6 @@ import android.text.Layout;
 import android.text.StaticLayout;
 import android.text.TextDirectionHeuristics;
 import android.text.TextPaint;
-import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -294,23 +293,6 @@ public class TranslateActivity extends Activity {
         if (identifier != null) identifier.close();
         if (translator != null) translator.close();
         translator = null;
-    }
-
-    private GradientDrawable pill(int color) {
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(color);
-        g.setCornerRadius(dp(24));
-        return g;
-    }
-
-    private TextView barButton(String label, View.OnClickListener l) {
-        TextView t = new TextView(this);
-        t.setText(label);
-        t.setTextColor(Color.WHITE);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        t.setPadding(dp(12), dp(8), dp(12), dp(8));
-        if (l != null) t.setOnClickListener(l);
-        return t;
     }
 
     private int insetBottom;
@@ -615,7 +597,9 @@ public class TranslateActivity extends Activity {
                         view.invalidate();
                     });
                 })
-                .addOnFailureListener(e -> setStatus(getString(R.string.tl_no_pack)));
+                .addOnFailureListener(e -> {
+                    if (tr == translator) setStatus(getString(R.string.tl_no_pack)); // not for a language given up in the meantime
+                });
     }
 
     private static final Set<String> RTL = new HashSet<>(Arrays.asList("ar", "fa", "he", "iw", "ur"));
@@ -759,7 +743,10 @@ public class TranslateActivity extends Activity {
     private void clearSelection() {
         selA = selB = -1;
         if (copyChip != null) copyChip.setVisibility(View.GONE);
-        if (view != null) view.invalidate();
+        if (view != null) {
+            view.stopSelecting();
+            view.invalidate();
+        }
     }
 
     /** Selects the whole paragraph the word belongs to. */
@@ -904,6 +891,14 @@ public class TranslateActivity extends Activity {
 
         private float sy(MotionEvent e) {
             return e.getY() + loc[1];
+        }
+
+        /** The translation can arrive while a finger is selecting words: they are others from then on, so it stops there. */
+        void stopSelecting() {
+            removeCallbacks(longPress);
+            dragging = 0;
+            longPressed = false;
+            moved = true;
         }
 
         private void onLongPress() {
