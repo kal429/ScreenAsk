@@ -83,6 +83,9 @@ final class OverlayUi {
         newChat = new CheckBox(c);
         newChat.setText(R.string.s_new_chat);
         newChat.setTextColor(Color.WHITE);
+        // The device's own colour for a tick can be dark, and is not to be seen on this panel.
+        newChat.setButtonTintList(new android.content.res.ColorStateList(new int[][]{{android.R.attr.state_checked}, {}},
+                new int[]{0xFF8AB4F8, 0xFFC8C8C8}));
         // On a phone the buttons need the whole width: "New chat" gets its own line above them.
         if (narrow) {
             LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -105,6 +108,7 @@ final class OverlayUi {
             host.close();
         }));
         actions.addView(action(R.string.s_cancel, v -> host.close()));
+        if (narrow) fitWords(actions);
         panel.addView(actions, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -154,6 +158,21 @@ final class OverlayUi {
             b.setPadding(dp(2), b.getPaddingTop(), dp(2), b.getPaddingBottom());
         }
         return b;
+    }
+
+    /** Makes the letters of the buttons in a row smaller, all alike, until no word has to be broken in two. */
+    private void fitWords(LinearLayout row) {
+        float room = (ctx.getResources().getConfiguration().screenWidthDp - 32) * ctx.getResources().getDisplayMetrics().density
+                / row.getChildCount() - dp(6), widest = 0;
+        for (int i = 0; i < row.getChildCount(); i++) {
+            Button b = (Button) row.getChildAt(i);
+            for (String word : b.getText().toString().split(" ")) widest = Math.max(widest, b.getPaint().measureText(word));
+        }
+        if (widest <= room) return;
+        for (int i = 0; i < row.getChildCount(); i++) {
+            Button b = (Button) row.getChildAt(i);
+            b.setTextSize(TypedValue.COMPLEX_UNIT_PX, b.getTextSize() * room / widest);
+        }
     }
 
     /** Called each time the overlay is shown. */
