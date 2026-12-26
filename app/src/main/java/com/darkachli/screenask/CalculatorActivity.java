@@ -102,22 +102,10 @@ public class CalculatorActivity extends Activity {
         host.setBackgroundColor(BODY);
         // Full screen on a phone: keep clear of the status bar, the camera cut-out and the gesture bar.
         host.setOnApplyWindowInsetsListener((v, ins) -> {
-            int l, t, r, b;
-            if (android.os.Build.VERSION.SDK_INT >= 30) {
-                android.graphics.Insets i = ins.getInsets(android.view.WindowInsets.Type.systemBars()
-                        | android.view.WindowInsets.Type.displayCutout());
-                l = i.left;
-                t = i.top;
-                r = i.right;
-                b = i.bottom;
-            } else {
-                l = ins.getSystemWindowInsetLeft();
-                t = ins.getSystemWindowInsetTop();
-                r = ins.getSystemWindowInsetRight();
-                b = ins.getSystemWindowInsetBottom();
-            }
-            if (l != v.getPaddingLeft() || t != v.getPaddingTop() || r != v.getPaddingRight() || b != v.getPaddingBottom()) {
-                v.setPadding(l, t, r, b);
+            android.graphics.Insets i = ins.getInsets(android.view.WindowInsets.Type.systemBars()
+                    | android.view.WindowInsets.Type.displayCutout());
+            if (i.left != v.getPaddingLeft() || i.top != v.getPaddingTop() || i.right != v.getPaddingRight() || i.bottom != v.getPaddingBottom()) {
+                v.setPadding(i.left, i.top, i.right, i.bottom);
                 v.post(this::build);
             }
             return ins;
@@ -218,11 +206,7 @@ public class CalculatorActivity extends Activity {
     // ---------- Size of the window ----------
 
     private Rect windowBounds() {
-        if (android.os.Build.VERSION.SDK_INT >= 30) return new Rect(getWindowManager().getCurrentWindowMetrics().getBounds());
-        View d = getWindow().getDecorView();
-        int[] loc = new int[2];
-        d.getLocationOnScreen(loc);
-        return new Rect(loc[0], loc[1], loc[0] + d.getWidth(), loc[1] + d.getHeight());
+        return new Rect(getWindowManager().getCurrentWindowMetrics().getBounds());
     }
 
     private DisplayMetrics screen() {

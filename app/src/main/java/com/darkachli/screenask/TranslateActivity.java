@@ -263,16 +263,11 @@ public class TranslateActivity extends Activity {
 
         // Keep the buttons clear of the status bar and navigation bar.
         root.setOnApplyWindowInsetsListener((v, insets) -> {
-            int top = 0, bottom = 0;
-            if (android.os.Build.VERSION.SDK_INT >= 30) {
-                android.graphics.Insets in = insets.getInsets(android.view.WindowInsets.Type.systemBars()
-                        | android.view.WindowInsets.Type.displayCutout());
-                top = in.top;
-                bottom = in.bottom;
-            }
-            barLp.topMargin = top + dp(10);
-            statusBar = top;
-            insetBottom = bottom;
+            android.graphics.Insets in = insets.getInsets(android.view.WindowInsets.Type.systemBars()
+                    | android.view.WindowInsets.Type.displayCutout());
+            barLp.topMargin = in.top + dp(10);
+            statusBar = in.top;
+            insetBottom = in.bottom;
             bar.setLayoutParams(barLp);
             placeStatus(root, stLp);
             return insets;
@@ -323,7 +318,7 @@ public class TranslateActivity extends Activity {
     /** Keeps the message above the navigation bar and inside the physical screen. */
     private void placeStatus(View root, FrameLayout.LayoutParams lp) {
         int off = 0;
-        if (android.os.Build.VERSION.SDK_INT >= 30 && root.getHeight() > 0) {
+        if (root.getHeight() > 0) {
             int[] at = new int[2];
             root.getLocationOnScreen(at);
             int screenBottom = getWindowManager().getMaximumWindowMetrics().getBounds().bottom;

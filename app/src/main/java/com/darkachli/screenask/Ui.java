@@ -5,7 +5,6 @@ import android.content.Context;
 import android.content.res.Configuration;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
-import android.os.Build;
 import android.text.TextUtils;
 import android.view.ContextThemeWrapper;
 import android.view.Gravity;
@@ -53,13 +52,11 @@ final class Ui {
     static void styleWindow(Activity a) {
         boolean night = (a.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                 == Configuration.UI_MODE_NIGHT_YES;
-        if (Build.VERSION.SDK_INT >= 30) {
-            WindowInsetsController c = a.getWindow().getInsetsController();
-            if (c != null) {
-                int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-                        | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-                c.setSystemBarsAppearance(night ? 0 : light, light);
-            }
+        WindowInsetsController c = a.getWindow().getInsetsController();
+        if (c != null) {
+            int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                    | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            c.setSystemBarsAppearance(night ? 0 : light, light);
         }
         a.getWindow().getDecorView().setBackgroundColor(color(a, com.google.android.material.R.attr.colorSurface));
     }
@@ -68,16 +65,9 @@ final class Ui {
     static void padForBars(View v) {
         final int l = v.getPaddingLeft(), t = v.getPaddingTop(), r = v.getPaddingRight(), b = v.getPaddingBottom();
         v.setOnApplyWindowInsetsListener((view, insets) -> {
-            int il = 0, it = 0, ir = 0, ib = 0;
-            if (Build.VERSION.SDK_INT >= 30) {
-                android.graphics.Insets in = insets.getInsets(WindowInsets.Type.systemBars()
-                        | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
-                il = in.left;
-                it = in.top;
-                ir = in.right;
-                ib = in.bottom;
-            }
-            view.setPadding(l + il, t + it, r + ir, b + ib);
+            android.graphics.Insets in = insets.getInsets(WindowInsets.Type.systemBars()
+                    | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+            view.setPadding(l + in.left, t + in.top, r + in.right, b + in.bottom);
             return insets;
         });
     }
@@ -337,9 +327,7 @@ final class Ui {
             if (tv[1] != null) {
                 tv[1].setTextColor(on ? color(c, com.google.android.material.R.attr.colorOnSecondaryContainer) : onSurfaceVariant(c));
             }
-            if (Build.VERSION.SDK_INT >= 30) {
-                card.setStateDescription(c.getString(on ? R.string.ui_selected : R.string.ui_not_selected));
-            }
+            card.setStateDescription(c.getString(on ? R.string.ui_selected : R.string.ui_not_selected));
         }
     }
 

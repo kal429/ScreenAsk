@@ -19,6 +19,11 @@ public class CaptureTile extends TileService {
 
     @Override
     public void onClick() {
+        if (isLocked()) unlockAndRun(this::capture); // there is nothing to send but the lock screen until then
+        else capture();
+    }
+
+    private void capture() {
         if (AutoSendService.captureFromTile()) return;
         // The accessibility service is off: open the setup page instead.
         Intent i = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

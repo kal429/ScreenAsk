@@ -6,7 +6,7 @@ by **MHD Eyad Darkachli**
 
 ## Download
 
-Get the latest APK from [Releases](https://github.com/kal429/ScreenAsk/releases/latest).
+Get the latest APK from [Releases](https://github.com/kal429/ScreenAsk/releases/latest). It needs Android 11 or newer.
 
 ## What it does
 

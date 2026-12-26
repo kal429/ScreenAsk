@@ -114,10 +114,12 @@ public class AutoSendService extends AccessibilityService {
     }
 
     /** Called by the Quick Settings tile. Returns false when the service is not running. */
+    @SuppressWarnings("deprecation")
     static boolean captureFromTile() {
         AutoSendService s = instance;
         if (s == null) return false;
-        s.performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE);
+        if (android.os.Build.VERSION.SDK_INT >= 31) s.performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE);
+        else s.sendBroadcast(new Intent(Intent.ACTION_CLOSE_SYSTEM_DIALOGS)); // the same on Android 11
         s.handler.postDelayed(s::capture, 600); // let the panel close first
         return true;
     }
