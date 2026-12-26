@@ -212,9 +212,12 @@ public class AutoSendService extends AccessibilityService {
      * gets from the AI apps alone: without this, the home screen is still listed after another app has opened.
      */
     private void forgetOldWindows() {
+        windowsAt = android.os.SystemClock.elapsedRealtime();
         if (android.os.Build.VERSION.SDK_INT >= 33) clearCache();
         else setServiceInfo(getServiceInfo()); // also empties the copy
     }
+
+    private long windowsAt; // when that was last done
 
     private List<String> findApps() {
         List<String> apps = new ArrayList<>();
@@ -277,10 +280,17 @@ public class AutoSendService extends AccessibilityService {
         @Override
         public void run() {
             if (quick == null) return;
+            android.os.PowerManager pm = getSystemService(android.os.PowerManager.class);
+            if (pm != null && !pm.isInteractive()) { // no work while the screen is off: its coming on starts this again
+                quick.setVisible(false);
+                return;
+            }
             // The bottom handle would sit on the keyboard's space bar: hide it while a keyboard is open.
             boolean ime = false;
-            // Android tells the service only about the AI apps, so its own copy of the window list goes stale.
-            if (Pending.get() == null) forgetOldWindows();
+            // Android tells the service only about the AI apps, so its own copy of the window list goes stale. Before
+            // Android 13 renewing it makes the system set the whole service up again: less often there.
+            long age = android.os.SystemClock.elapsedRealtime() - windowsAt;
+            if (Pending.get() == null && (android.os.Build.VERSION.SDK_INT >= 33 || age > 4000)) forgetOldWindows();
             java.util.List<android.view.accessibility.AccessibilityWindowInfo> windows = getWindows();
             if (quick.isBottom()) {
                 for (android.view.accessibility.AccessibilityWindowInfo w : windows) {
@@ -306,14 +316,13 @@ public class AutoSendService extends AccessibilityService {
         }
     };
 
-    /** The tab has no place on the lock screen or on the always-on display. */
+    /** The tab has no place on the lock screen. */
     private boolean locked() {
         android.app.KeyguardManager km = getSystemService(android.app.KeyguardManager.class);
-        android.os.PowerManager pm = getSystemService(android.os.PowerManager.class);
-        return km != null && km.isKeyguardLocked() || pm != null && !pm.isInteractive();
+        return km != null && km.isKeyguardLocked();
     }
 
-    /** The check above stands still while the device sleeps, so look at once when the screen goes off or comes on. */
+    /** The check above rests while the screen is off, so look at once when it goes off or comes on. */
     private final android.content.BroadcastReceiver screenWatch = new android.content.BroadcastReceiver() {
         @Override
         public void onReceive(android.content.Context c, Intent i) {
