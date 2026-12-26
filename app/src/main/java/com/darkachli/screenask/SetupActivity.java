@@ -684,12 +684,16 @@ public class SetupActivity extends Activity {
     private void onNext() {
         if (step == 1 && aiList != null) {
             List<AiTarget> chosen = new ArrayList<>();
-            for (AiTarget t : AiTarget.values()) if (aiList.isChecked(t.ordinal())) chosen.add(t);
-            if (chosen.isEmpty()) {
+            boolean any = false; // without any of the apps there is still the translation, and they can be installed later
+            for (AiTarget t : AiTarget.values()) {
+                any |= Dispatcher.isInstalled(this, t);
+                if (aiList.isChecked(t.ordinal())) chosen.add(t);
+            }
+            if (any && chosen.isEmpty()) {
                 Toast.makeText(this, R.string.setup_ai_none, Toast.LENGTH_LONG).show();
                 return;
             }
-            Store.setEnabledAis(this, chosen);
+            if (any) Store.setEnabledAis(this, chosen);
         } else if (step == STEPS - 1) {
             Store.setSetupDone(this, true);
             AutoSendService.refreshHandle();
