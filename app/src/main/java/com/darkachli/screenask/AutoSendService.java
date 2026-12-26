@@ -445,8 +445,10 @@ public class AutoSendService extends AccessibilityService {
     private static final String[] UPGRADE_WORDS = {"plus", "upgrade", "ترقية"};
 
     /**
-     * Whether Claude or ChatGPT shows a new chat or one with messages, told in any language by the top bar:
-     * a new chat has the menu and one more button there, an open chat has more (new chat, options).
+     * Whether Claude or ChatGPT shows a new chat or one with messages, told in any language by the top bar: a new
+     * chat has the menu and one more button there, an open chat has more (new chat, options). A switch in the bar is
+     * the one for an incognito chat, which can only be chosen before a chat begins; a button for the season's
+     * decoration may stand next to it.
      */
     private static int chatOnScreen(AccessibilityNodeInfo root) {
         AccessibilityNodeInfo menu = findMenuButton(root);
@@ -460,6 +462,7 @@ public class AutoSendService extends AccessibilityService {
             if (!n.isClickable() || !n.isVisibleToUser() || n.isEditable()) continue;
             n.getBoundsInScreen(r);
             if (r.centerY() < bar.top || r.centerY() > bar.bottom || r.height() > bar.height() * 3 / 2) continue;
+            if (n.isCheckable()) return EMPTY_CHAT;
             String label = norm(n.getText()) + " " + norm(n.getContentDescription());
             boolean offer = false;
             for (String w : UPGRADE_WORDS) if (label.contains(w)) offer = true;
@@ -506,11 +509,11 @@ public class AutoSendService extends AccessibilityService {
 
         // 1. Claude's "Send to" sheet: tap New session, or the newest chat in the chosen project.
         if (!p.picked) {
-            // Claude's "Send to" sheet is open when its "New session" row is visible. Newer Claude versions
-            // put the image straight into the chat box and only show a small "Send to" button instead: in a new
-            // chat, or in the chat that was left open.
-            AccessibilityNodeInfo newChat = findNewChatRow(root);
-            boolean sheet = newChat != null || hasText(root, NEW_SESSION_LABELS);
+            // Claude shows its "Send to" sheet, or puts the image straight into the chat box and only shows a small
+            // "Send to" button: in a new chat, or in the chat that was left open.
+            AccessibilityNodeInfo search = findSheetSearch(root);
+            boolean sheet = search != null || hasText(root, NEW_SESSION_LABELS);
+            AccessibilityNodeInfo newChat = search == null ? null : findNewChatRow(root, search);
             AccessibilityNodeInfo target = !sheet ? null
                     : p.pick == 2 ? findProjectChat(root, p.project)
                     : newChat != null ? newChat : findLabel(root, NEW_SESSION_LABELS);
@@ -519,12 +522,20 @@ public class AutoSendService extends AccessibilityService {
                 schedule(1500);
                 return;
             }
+            if (search != null && p.pick == 1 && p.sheetOpened && p.age() - p.sheetOpenedAt > 3000) {
+                // Opened from the button, and no "New chat" in it: this was one already, with the image in its box.
+                performGlobalAction(GLOBAL_ACTION_BACK); // closes the sheet
+                p.picked = true;
+                schedule(1000);
+                return;
+            }
             boolean oldChat = p.pick == 1 && p.age() > 1500 && chatOnScreen(root) == OPEN_CHAT;
             if (!sheet && (p.pick == 2 || oldChat) && !p.sheetOpened) {
                 // A project chat was chosen, or this is not a new chat: open the sheet from the "Send to" button.
                 AccessibilityNodeInfo chip = findLabel(root, SHEET_TITLES);
                 if (chip != null && chip.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
                     p.sheetOpened = true;
+                    p.sheetOpenedAt = p.age();
                     schedule(1200);
                     return;
                 }
@@ -882,23 +893,36 @@ public class AutoSendService extends AccessibilityService {
     }
 
     /**
-     * The "New chat" row of the share sheet of Claude from December 2026, told in any language by its layout:
-     * tabs at the top (Recents, Code), the name of the shared image, a search box, and right under it the row.
-     * Null if that sheet is not open.
+     * The search box of the share sheet of Claude from December 2026, told in any language by its layout: the name
+     * of the shared image stands above it. Null if that sheet is not open.
      */
-    private static AccessibilityNodeInfo findNewChatRow(AccessibilityNodeInfo root) {
+    private static AccessibilityNodeInfo findSheetSearch(AccessibilityNodeInfo root) {
         List<AccessibilityNodeInfo> all = new ArrayList<>();
         preorder(root, all);
-        boolean tabs = false, image = false, search = false;
-        AccessibilityNodeInfo row = null;
+        boolean image = false;
         for (AccessibilityNodeInfo n : all) {
             if (!n.isVisibleToUser()) continue;
-            if ("android.widget.RadioButton".contentEquals(n.getClassName() == null ? "" : n.getClassName())) tabs = true;
             if (norm(n.getText()).startsWith("screen_")) image = true; // the name Dispatcher gives the file
-            if (n.isEditable()) search = true;
-            else if (search && row == null && n.isClickable()) row = n;
+            if (n.isEditable()) return image ? n : null; // otherwise the message box of a chat
         }
-        return tabs && image ? row : null;
+        return null;
+    }
+
+    /**
+     * The "New chat" row of that sheet: right under the search box and just as wide. Null if it is not there, as in
+     * a new chat: then the user's own chats follow, a little further down, and none of them may be taken for it.
+     */
+    private static AccessibilityNodeInfo findNewChatRow(AccessibilityNodeInfo root, AccessibilityNodeInfo search) {
+        android.graphics.Rect box = new android.graphics.Rect(), r = new android.graphics.Rect();
+        search.getBoundsInScreen(box);
+        List<AccessibilityNodeInfo> all = new ArrayList<>();
+        preorder(root, all);
+        for (AccessibilityNodeInfo n : all) {
+            if (!n.isVisibleToUser() || !n.isClickable() || n.isCheckable()) continue;
+            n.getBoundsInScreen(r);
+            if (r.top >= box.bottom && r.top - box.bottom < box.height() / 2 && r.width() > box.width() * 0.8f) return n;
+        }
+        return null;
     }
 
     /**

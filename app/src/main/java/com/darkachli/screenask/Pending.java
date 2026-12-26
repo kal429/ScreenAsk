@@ -41,6 +41,7 @@ final class Pending {
     int sendTries;
     boolean keyboardOff;
     boolean sheetOpened;
+    long sheetOpenedAt;
     boolean captioned;
     boolean reported;
 
