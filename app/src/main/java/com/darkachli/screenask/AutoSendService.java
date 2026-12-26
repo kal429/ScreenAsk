@@ -512,7 +512,8 @@ public class AutoSendService extends AccessibilityService {
             // Claude shows its "Send to" sheet, or puts the image straight into the chat box and only shows a small
             // "Send to" button: in a new chat, or in the chat that was left open.
             AccessibilityNodeInfo search = findSheetSearch(root);
-            boolean sheet = search != null || hasText(root, NEW_SESSION_LABELS);
+            // The sheet of older versions is known by its words. "New session" alone also stands on Claude's Code page.
+            boolean sheet = search != null || hasText(root, NEW_SESSION_LABELS) && hasText(root, SHEET_TITLES);
             AccessibilityNodeInfo newChat = search == null ? null : findNewChatRow(root, search);
             AccessibilityNodeInfo target = !sheet ? null
                     : p.pick == 2 ? findProjectChat(root, p.project)
