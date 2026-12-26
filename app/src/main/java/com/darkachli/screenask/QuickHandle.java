@@ -805,7 +805,7 @@ final class QuickHandle {
                 text.setAlpha(alpha);
                 float top = y + f.labelTop(on);
                 box.set(x - f.labelWidth(i) / 2, top, x + f.labelWidth(i) / 2, top + f.labelHeight());
-                chip.setAlpha(faded ? 170 : 242);
+                chip.setAlpha(faded ? 225 : 242); // in a corner the tab can be behind it
                 c.drawRoundRect(box, box.height() / 2, box.height() / 2, chip);
                 c.drawText(it.label, x, top + f.padY - fm.ascent, text);
                 text.setAlpha(255);
