@@ -511,8 +511,9 @@ public class AutoSendService extends AccessibilityService {
                     return;
                 }
             }
-            // No sheet: the image is already in a new chat; carry on once the message box is there.
-            boolean mayStay = p.pick == 2 || oldChat ? p.sheetOpened && p.age() > 6000 : !p.sheetOpened || p.age() > 6000;
+            // No sheet: the image is already in a new chat; carry on once the message box is there. If the button cannot
+            // be found, as in a language it is not known in here, the chat that is open has to do after a while.
+            boolean mayStay = p.pick == 2 ? p.sheetOpened && p.age() > 6000 : !oldChat && !p.sheetOpened || p.age() > 6000;
             if (!sheet && p.age() > 2000 && (findEditable(root) != null || hasAttachment(root)) && mayStay) {
                 p.picked = true;
             } else {
