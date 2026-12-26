@@ -894,16 +894,21 @@ public class AutoSendService extends AccessibilityService {
 
     /**
      * The search box of the share sheet of Claude from December 2026, told in any language by its layout: the name
-     * of the shared image stands above it. Null if that sheet is not open.
+     * of the shared image stands just above it. Null if that sheet is not open.
      */
     private static AccessibilityNodeInfo findSheetSearch(AccessibilityNodeInfo root) {
         List<AccessibilityNodeInfo> all = new ArrayList<>();
         preorder(root, all);
-        boolean image = false;
+        android.graphics.Rect name = null, r = new android.graphics.Rect();
         for (AccessibilityNodeInfo n : all) {
             if (!n.isVisibleToUser()) continue;
-            if (norm(n.getText()).startsWith("screen_")) image = true; // the name Dispatcher gives the file
-            if (n.isEditable()) return image ? n : null; // otherwise the message box of a chat
+            if (norm(n.getText()).startsWith("screen_")) { // the name Dispatcher gives the file
+                name = new android.graphics.Rect();
+                n.getBoundsInScreen(name);
+            }
+            if (!n.isEditable()) continue;
+            n.getBoundsInScreen(r);
+            return name != null && name.bottom <= r.top && r.top - name.bottom < r.height() * 2 ? n : null; // else a chat's message box
         }
         return null;
     }
