@@ -275,6 +275,7 @@ public class AutoSendService extends AccessibilityService {
     private QuickHandle quick;
 
     private boolean lastIme;
+    private long cleanedAt;
 
     private final Runnable keyboardWatch = new Runnable() {
         @Override
@@ -289,8 +290,14 @@ public class AutoSendService extends AccessibilityService {
             boolean ime = false;
             // Android tells the service only about the AI apps, so its own copy of the window list goes stale. Before
             // Android 13 renewing it makes the system set the whole service up again: less often there.
-            long age = android.os.SystemClock.elapsedRealtime() - windowsAt;
-            if (Pending.get() == null && (android.os.Build.VERSION.SDK_INT >= 33 || age > 4000)) forgetOldWindows();
+            long now = android.os.SystemClock.elapsedRealtime();
+            if (Pending.get() == null && (android.os.Build.VERSION.SDK_INT >= 33 || now - windowsAt > 4000)) forgetOldWindows();
+            // Screenshots are promised to be gone within the hour, also when no new one is taken.
+            if (cleanedAt == 0 || now - cleanedAt > 10 * 60 * 1000) {
+                cleanedAt = now;
+                final android.content.Context app = getApplicationContext();
+                new Thread(() -> Dispatcher.deleteOld(app)).start();
+            }
             java.util.List<android.view.accessibility.AccessibilityWindowInfo> windows = getWindows();
             if (quick.isBottom()) {
                 for (android.view.accessibility.AccessibilityWindowInfo w : windows) {

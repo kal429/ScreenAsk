@@ -72,6 +72,7 @@ public class UpdateCheck extends JobService {
     @Override
     public boolean onStartJob(JobParameters params) {
         worker = new Thread(() -> {
+            Dispatcher.deleteOld(this); // in case the tab, which does this otherwise, is off
             try {
                 check();
             } catch (Exception e) {

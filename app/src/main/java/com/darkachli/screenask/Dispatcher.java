@@ -21,7 +21,8 @@ final class Dispatcher {
     static final int SAME_PASTED = 4;  // app reopened, the service pastes the image and the user sends it
     static final int APP_MISSING = 3;
 
-    private static final long KEEP_MS = 60 * 60 * 1000L;
+    /** A screenshot is kept this long for the AI app to fetch. With the regular check it is gone within the hour. */
+    private static final long KEEP_MS = 45 * 60 * 1000L;
 
     private Dispatcher() {
     }
@@ -44,27 +45,26 @@ final class Dispatcher {
         return c.getPackageManager().getLaunchIntentForPackage(t.pkg) != null;
     }
 
-    static File save(Context c, Bitmap b) throws IOException {
-        File dir = ShotProvider.dir(c);
+    /** Deletes the screenshots whose time is over. Not to be called on the main thread. */
+    static void deleteOld(Context c) {
         long now = System.currentTimeMillis();
-        File[] old = dir.listFiles();
-        if (old != null) {
-            for (File f : old) {
-                //noinspection ResultOfMethodCallIgnored
-                if (now - f.lastModified() > KEEP_MS) f.delete();
-            }
+        File[] old = ShotProvider.dir(c).listFiles();
+        if (old == null) return;
+        for (File f : old) {
+            //noinspection ResultOfMethodCallIgnored
+            if (now - f.lastModified() > KEEP_MS || f.lastModified() > now) f.delete(); // or the clock was set back
         }
-        File f = new File(dir, "screen_" + now + ".png");
+    }
+
+    static File save(Context c, Bitmap b) throws IOException {
+        deleteOld(c);
+        File f = new File(ShotProvider.dir(c), "screen_" + System.currentTimeMillis() + ".png");
         try (FileOutputStream out = new FileOutputStream(f)) {
             if (!b.compress(Bitmap.CompressFormat.PNG, 100, out)) throw new IOException("compress failed");
         }
         return f;
     }
 
-    /**
-     * In pop-up mode, opens the AI app as a floating window on the right side of the screen.
-     * Uses freeform windowing (Samsung pop-up view); devices without it just open full screen.
-     */
     /**
      * Honor and Huawei (MagicOS / EMUI) ignore Android's own window modes 5 (floating) and 6 (split)
      * and use their own numbers instead: 102 for a floating window, 100 / 101 for the top / bottom
@@ -95,6 +95,10 @@ final class Dispatcher {
         return b;
     }
 
+    /**
+     * How the AI app opens. In pop-up mode it is a floating window on the right side of the screen (Samsung
+     * pop-up view); devices without that just open it full screen.
+     */
     static android.os.Bundle launchOptions(Context c) {
         if (Store.split(c)) return splitOptions(c);
         // Full screen: ask for it outright (mode 1), or an AI app left in a pop-up or split screen
