@@ -141,15 +141,24 @@ final class Calc {
         private final String lin;
         private final Env env; // its own, so that trying numbers leaves the user's variables alone
         private final char name;
+        private final boolean changes; // Pol( and Rec( store their answers in X and Y
+        private final Val x, y;
 
         Function(String lin, Env env, char name) {
             this.lin = closeBrackets(lin);
             this.env = env.copy();
             this.name = name;
+            changes = lin.indexOf(POL) >= 0 || lin.indexOf(REC) >= 0;
+            x = env.vars.get('X');
+            y = env.vars.get('Y');
         }
 
         double at(double x) {
             if (env.deadline != 0 && System.nanoTime() - env.deadline > 0) throw new ArithmeticException("Time Out");
+            if (changes) { // every time from the user's own values
+                env.vars.put('X', this.x == null ? Val.num(0) : this.x);
+                env.vars.put('Y', y == null ? Val.num(0) : y);
+            }
             env.vars.put(name, Val.num(x));
             return evalClosed(lin, env, new int[1]).value.real();
         }
@@ -703,7 +712,8 @@ final class Calc {
         }
         double lr = f.at(x);
         // Near nothing is not enough where the whole equation is small: 10⁻⁹(X²+1) = 0 has no answer.
-        double size = Math.max(around(f, x, 1), around(f, x, -1));
+        double size = 0;
+        for (double step : new double[]{1, -1, 0.37, -0.37}) size = Math.max(size, around(f, x, step)); // it may be 0 at some of them too
         if (Double.isNaN(x) || lr != 0 && Math.abs(lr) > 1e-6 * Math.min(Math.max(1, Math.abs(x)), size)) {
             throw new ArithmeticException("Can't Solve");
         }
@@ -713,9 +723,9 @@ final class Calc {
     }
 
     /** How large the function is a little away from x, 0 where it has no value. */
-    private static double around(Function f, double x, int side) {
+    private static double around(Function f, double x, double step) {
         try {
-            return Math.abs(f.at(x + side * Math.max(1, Math.abs(x))));
+            return Math.abs(f.at(x + step * Math.max(1, Math.abs(x))));
         } catch (RuntimeException e) {
             return 0;
         }
