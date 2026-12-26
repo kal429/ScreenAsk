@@ -514,6 +514,10 @@ public class SetupActivity extends Activity {
             st.set(true, getString(R.string.setup_tr_pack_ready));
             return;
         }
+        if (TranslateActivity.offline(this)) { // it would wait for a connection without a word
+            st.set(false, getString(R.string.tl_no_pack));
+            return;
+        }
         if (packTranslator != null) packTranslator.close();
         packTranslator = Translation.getClient(new TranslatorOptions.Builder()
                 .setSourceLanguage(TranslateLanguage.ENGLISH)

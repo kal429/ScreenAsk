@@ -568,6 +568,7 @@ public class TranslateActivity extends Activity {
                 .build());
         final Translator tr = translator;
         setStatus(getString(R.string.tl_preparing), true);
+        if (offline(this)) sayWhatIsMissing(tr, src, tgt);
         tr.downloadModelIfNeeded(new DownloadConditions.Builder().build())
                 .addOnSuccessListener(x -> {
                     if (tr != translator) return;
@@ -600,6 +601,26 @@ public class TranslateActivity extends Activity {
                 .addOnFailureListener(e -> {
                     if (tr == translator) setStatus(getString(R.string.tl_no_pack)); // not for a language given up in the meantime
                 });
+    }
+
+    static boolean offline(Context c) {
+        android.net.ConnectivityManager cm = c.getSystemService(android.net.ConnectivityManager.class);
+        return cm != null && cm.getActiveNetwork() == null;
+    }
+
+    /**
+     * Without a connection the download just waits for one: say so instead of turning a wheel for hours. It goes on by
+     * itself when the connection is back.
+     */
+    private void sayWhatIsMissing(Translator tr, String... languages) {
+        for (String l : languages) {
+            if (l.equals(TranslateLanguage.ENGLISH)) continue; // this one comes with the app
+            com.google.mlkit.common.model.RemoteModelManager.getInstance()
+                    .isModelDownloaded(new com.google.mlkit.nl.translate.TranslateRemoteModel.Builder(l).build())
+                    .addOnSuccessListener(there -> {
+                        if (!there && tr == translator) setStatus(getString(R.string.tl_no_pack));
+                    });
+        }
     }
 
     private static final Set<String> RTL = new HashSet<>(Arrays.asList("ar", "fa", "he", "iw", "ur"));
